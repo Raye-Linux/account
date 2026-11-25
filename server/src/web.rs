@@ -664,6 +664,9 @@ fn done_note(l: Lang, d: &Done) -> String {
     let t = match d.done.as_deref() {
         Some("name") => tr(l, "Your name is changed.", "Votre nom est modifié."),
         Some("photo") => tr(l, "Your photo is changed. Your PCs pick it up within a few minutes.", "Votre photo est modifiée. Vos PC la récupèrent d'ici quelques minutes."),
+        Some("profile") => tr(l, "Your profile is saved.", "Votre profil est enregistré."),
+        Some("handle-bad") => return alert(tr(l, "A public name is 3 to 24 letters, digits, - or _, and starts and ends with a letter or a digit.", "Un nom public compte 3 à 24 lettres, chiffres, - ou _, et commence et finit par une lettre ou un chiffre.")),
+        Some("handle-taken") => return alert(tr(l, "That public name is taken. Pick another one.", "Ce nom public est déjà pris. Choisissez-en un autre.")),
         Some("photo-removed") => tr(l, "Your photo is removed.", "Votre photo est retirée."),
         Some("password") => tr(l, "Your password is changed. Other browsers are signed out.", "Votre mot de passe est changé. Les autres navigateurs sont déconnectés."),
         Some("email-code") => tr(l, "Saved.", "Enregistré."),
@@ -701,7 +704,7 @@ pub async fn info(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(d): 
          <section class=\"panel\"><h2>{name_t}</h2><form method=\"post\" action=\"/account/info/name\">{csrf}\
          <label for=\"display_name\">{name_l}</label><input id=\"display_name\" name=\"display_name\" maxlength=\"64\" autocomplete=\"name\" required value=\"{name}\">\
          <button type=\"submit\">{save}</button></form></section>\
-         <section class=\"panel\"><h2>{email_t}</h2><p>{email}</p><p class=\"hint\">{email_h}</p></section>",
+         <section class=\"panel\"><h2>{email_t}</h2><p>{email}</p><p class=\"hint\">{email_h}</p></section>{profile}",
         title = tr(l, "Your info", "Vos informations"),
         done = done_note(l, &d),
         photo = tr(l, "Profile photo", "Photo de profil"),
@@ -716,8 +719,81 @@ pub async fn info(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(d): 
         email_t = tr(l, "Email", "Adresse e-mail"),
         email = escape(&w.email),
         email_h = tr(l, "This is the address you sign in with. It is confirmed.", "C'est l'adresse avec laquelle vous vous connectez. Elle est confirmée."),
+        profile = profile_panel(&app, &w).await,
     );
     shell(&app, &w, Nav::Info, "/account/info", tr(l, "Your info", "Vos informations"), &body)
+}
+
+/// The public profile: off until the owner picks a name and turns it on.
+async fn profile_panel(app: &Shared, w: &Web) -> String {
+    let l = w.lang;
+    let row: std::result::Result<(Option<String>, bool), sqlx::Error> =
+        sqlx::query_as("SELECT handle, profile_public FROM accounts WHERE id = $1")
+            .bind(w.account_id)
+            .fetch_one(&app.db)
+            .await;
+    let (handle, public) = row.unwrap_or((None, false));
+    let badges = crate::profile::badges_of(app, w.account_id).await.unwrap_or_default();
+    let list = if badges.is_empty() {
+        format!("<p class=\"hint\">{}</p>", tr(l, "No badges yet. The Raye Team gives them to testers, translators and developers.", "Pas encore de badge. L'équipe Raye en donne aux testeurs, aux traducteurs et aux développeurs."))
+    } else {
+        format!(
+            "<ul class=\"badges\">{}</ul>",
+            badges
+                .iter()
+                .filter_map(|b| crate::profile::badge_label(b, l))
+                .map(|x| format!("<li class=\"badge\">{}</li>", escape(x)))
+                .collect::<String>()
+        )
+    };
+    let link = match (&handle, public) {
+        (Some(h), true) => format!(
+            "<p class=\"hint\">{} <a href=\"/u/{h}\">/u/{h}</a></p>",
+            tr(l, "Anyone can see it at", "Tout le monde peut le voir à l'adresse"),
+            h = escape(h)
+        ),
+        _ => format!("<p class=\"hint\">{}</p>", tr(l, "Your profile is private: nobody else can see it.", "Votre profil est privé : personne d'autre ne peut le voir.")),
+    };
+    format!(
+        "<section class=\"panel\"><h2>{title}</h2><p>{intro}</p>{list}\
+         <form method=\"post\" action=\"/account/info/profile\">{csrf}\
+         <label for=\"handle\">{name_l}</label><input id=\"handle\" name=\"handle\" maxlength=\"24\" autocomplete=\"username\" spellcheck=\"false\" value=\"{handle}\">\
+         <p class=\"hint\">{name_h}</p>\
+         <label class=\"check\"><input type=\"checkbox\" name=\"public\" value=\"on\"{checked}> {public_l}</label>\
+         {link}<button type=\"submit\">{save}</button></form></section>",
+        title = tr(l, "Public profile", "Profil public"),
+        intro = tr(l, "A public profile shows your public name, your photo and your badges. Never your name or your address.", "Un profil public montre votre nom public, votre photo et vos badges. Jamais votre nom ni votre adresse."),
+        csrf = csrf_field(w),
+        name_l = tr(l, "Public name", "Nom public"),
+        handle = escape(handle.as_deref().unwrap_or("")),
+        name_h = tr(l, "3 to 24 letters, digits, - or _.", "3 à 24 lettres, chiffres, - ou _."),
+        checked = if public { " checked" } else { "" },
+        public_l = tr(l, "Make my profile public", "Rendre mon profil public"),
+        save = tr(l, "Save", "Enregistrer"),
+    )
+}
+
+#[derive(Deserialize)]
+pub struct ProfileForm {
+    csrf: String,
+    #[serde(default)]
+    handle: String,
+    #[serde(default)]
+    public: Option<String>,
+}
+
+pub async fn set_profile(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Form(f): Form<ProfileForm>) -> Response {
+    let Some(w) = who else { return to_signin("/account/info") };
+    if !w.csrf_ok(&f.csrf) {
+        return bad_form(&app, w.lang);
+    }
+    let patch = crate::profile::ProfilePatch { handle: Some(f.handle), public: f.public.is_some() };
+    match crate::profile::set(&app, w.account_id, &patch).await {
+        Ok(crate::profile::Outcome::Saved) => back("/account/info?done=profile"),
+        Ok(crate::profile::Outcome::BadHandle) => back("/account/info?done=handle-bad"),
+        Ok(crate::profile::Outcome::Taken) => back("/account/info?done=handle-taken"),
+        Err(_) => back("/account/info?done=error"),
+    }
 }
 
 #[derive(Deserialize)]

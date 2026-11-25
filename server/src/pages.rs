@@ -251,6 +251,11 @@ fn page(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCode) -
     page_with(app, lang, title, body, status, false)
 }
 
+/// A plain page with no script, for the public profile pages.
+pub fn page_status(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCode) -> Response {
+    page(app, lang, title, body, status)
+}
+
 /// `script` only for the reset page, where a passkey can stand in for the
 /// link: the sign-in pages for the desktop run nothing.
 fn page_with(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCode, script: bool) -> Response {

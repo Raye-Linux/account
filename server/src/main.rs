@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use raye_account_server::{router, AppState, Config, MIGRATOR};
+use raye_account_server::{badge_command, router, AppState, Config, MIGRATOR};
 use sqlx::postgres::PgPoolOptions;
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
@@ -31,6 +31,21 @@ async fn main() {
         eprintln!("raye-account-server: migrations: {e}");
         std::process::exit(1);
     });
+    // `raye-account-server badge grant|revoke|list <email> [badge]`: the
+    // Raye Team gives badges from here, never through a request.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("badge") {
+        match badge_command(&db, &args[1..]).await {
+            Ok(line) => {
+                println!("{line}");
+                return;
+            }
+            Err(e) => {
+                eprintln!("raye-account-server: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
     let listen = config.listen;
     let app = router(AppState::new(db, config));
     let listener = tokio::net::TcpListener::bind(listen).await.unwrap_or_else(|e| {

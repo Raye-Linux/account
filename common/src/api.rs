@@ -39,6 +39,29 @@ pub struct Me {
     /// Changes whenever the picture changes; absent when there is none.
     pub avatar_etag: Option<String>,
     pub created_at: String,
+    /// The public name, chosen by the owner; absent until one is picked.
+    #[serde(default)]
+    pub handle: Option<String>,
+    /// Whether the profile page shows anything at all. Off by default.
+    #[serde(default)]
+    pub profile_public: bool,
+    /// Badge ids given by the Raye Team (og-tester, beta-tester, ...).
+    #[serde(default)]
+    pub badges: Vec<String>,
+}
+
+/// What anyone may read about an account whose owner made it public.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PublicProfile {
+    pub handle: String,
+    pub has_photo: bool,
+    pub badges: Vec<PublicBadge>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PublicBadge {
+    pub id: String,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

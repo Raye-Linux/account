@@ -379,6 +379,17 @@ most 2 MiB and 4096 px a side. Re-encoding is what drops EXIF - including
 the GPS location a phone writes into a photo - along with comments and
 anything else aimed at a decoder. What comes back out is only pixels.
 
+## Your public profile
+
+**Off unless you turn it on.** You can pick a public name (3 to 24 letters,
+digits, `-` or `_`) and make your profile public; it then shows that name,
+your picture and your badges at `/u/<name>`. It never shows your name, your
+address or anything about your PCs. A private profile and a name nobody has
+answer the same "not found", so a name cannot be used to find out whether an
+account exists. Badges (OG Tester, Beta tester, Translator, Developer...) are
+given by the Raye Team on the server only; no request can give one. Deleting
+the account deletes the name and the badges with it.
+
 ## Your IP address
 
 Not stored. It is used, in memory only, as the key of a rate-limit counter,

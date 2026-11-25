@@ -258,3 +258,10 @@ input[type="file"] { padding: 6px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (forced-colors: active) { button, a.button, .who, .badge { border: 1px solid CanvasText; } }
+
+/* Public profile and badges */
+.profile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.profile h1 { margin: 8px 0 0; }
+ul.badges { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0; }
+.profile ul.badges { justify-content: center; }
+li.badge { padding: 4px 12px; border: 1px solid var(--line, #d0d0d0); border-radius: 999px; font-size: 13px; }

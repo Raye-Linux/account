@@ -8,6 +8,7 @@ mod me;
 mod oauth;
 pub mod otp;
 mod pages;
+mod profile;
 mod ratelimit;
 mod settings;
 mod store;
@@ -27,6 +28,8 @@ use tokio::sync::Semaphore;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 pub use config::Config;
+
+pub use profile::command as badge_command;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
@@ -117,6 +120,8 @@ pub fn router(state: Shared) -> Router {
                 .layer(DefaultBodyLimit::max(AVATAR_UPLOAD_LIMIT)),
         )
         .route("/v1/me/export", get(me::export))
+        .route("/v1/me/profile", axum::routing::patch(profile::patch_api))
+        .route("/v1/profiles/{handle}", get(profile::get_public))
         .route("/v1/me/delete", post(me::delete_account))
         .route("/v1/me/email/verify/send", post(email::send_verification))
         .route("/v1/me/email/verify", post(email::verify_from_api))
@@ -162,6 +167,9 @@ pub fn router(state: Shared) -> Router {
             post(web::set_photo).layer(DefaultBodyLimit::max(AVATAR_UPLOAD_LIMIT + 16 * 1024)),
         )
         .route("/account/info/photo/remove", post(web::remove_photo))
+        .route("/account/info/profile", post(web::set_profile))
+        .route("/u/{handle}", get(profile::page))
+        .route("/u/{handle}/photo", get(profile::photo))
         .route("/account/photo", get(web::photo))
         .route("/account/security", get(web::security))
         .route("/account/security/password", post(web::change_password))
