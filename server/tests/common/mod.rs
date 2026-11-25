@@ -72,12 +72,18 @@ pub struct App {
 
 /// The app for one test, or None when there is no database to talk to.
 pub async fn app() -> Option<App> {
+    app_with(|_| {}).await
+}
+
+/// The same, with a change to the configuration first.
+pub async fn app_with(change: impl FnOnce(&mut Config)) -> Option<App> {
     let Some(db) = TestDb::new().await else {
         eprintln!("RAYE_ACCOUNT_TEST_DB is not set, skipping");
         return None;
     };
     let mut config = Config::defaults(String::new());
     config.heavy_jobs = 4;
+    change(&mut config);
     let state: Arc<AppState> = AppState::new(db.pool.clone(), config);
     let router = router(state.clone()).layer(MockConnectInfo(SocketAddr::from(([192, 0, 2, 10], 40000))));
     Some(App { router, state, db })
