@@ -125,6 +125,15 @@ fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// French puts a space before : ; ? and !; in HTML it must not break, or the
+/// mark lands alone at the start of a line on a phone.
+fn nbsp(text: &str, lang: &str) -> String {
+    if lang != "fr" {
+        return text.to_owned();
+    }
+    text.replace(" :", "\u{a0}:").replace(" ;", "\u{a0};").replace(" ?", "\u{a0}?").replace(" !", "\u{a0}!")
+}
+
 /// One language half of the plain text, drawn as HTML: the paragraph that is
 /// only a link becomes the button (and the address under it, for clients
 /// that draw no buttons), an indented one becomes the code box, the others
@@ -147,7 +156,7 @@ fn html_half(text: &str, lang: &str, label: Option<&str>) -> String {
             }
             out.push_str(&format!(
                 "<p class=\"fine\" style=\"margin:0 0 16px;font-size:13px;color:#6b6873;word-break:break-all\">{}<br><a href=\"{link}\" style=\"color:#6A2FE6\">{link}</a></p>",
-                if lang == "fr" { "Ou copiez cette adresse dans votre navigateur :" } else { "Or paste this address in your browser:" }
+                nbsp(if lang == "fr" { "Ou copiez cette adresse dans votre navigateur :" } else { "Or paste this address in your browser:" }, lang)
             ));
         } else if para.starts_with("    ") {
             out.push_str(&format!(
@@ -157,7 +166,7 @@ fn html_half(text: &str, lang: &str, label: Option<&str>) -> String {
             ));
         } else {
             let joined = trimmed.lines().map(str::trim).collect::<Vec<_>>().join(" ");
-            out.push_str(&format!("<p style=\"margin:0 0 14px\">{}</p>", esc(&joined)));
+            out.push_str(&format!("<p style=\"margin:0 0 14px\">{}</p>", nbsp(&esc(&joined), lang)));
         }
         // a line break between paragraphs keeps every line of the part far
         // under the 998 octets an 8bit body may carry
@@ -416,6 +425,16 @@ mod tests {
         assert!(o.last_to("ana@example.com").unwrap().body.contains("token=t2"));
         assert!(o.last_to("nobody@example.com").is_none());
         assert_eq!(o.all().len(), 3);
+    }
+
+    #[test]
+    fn french_punctuation_never_starts_a_line_in_html() {
+        let html = verify_email_letter("https://x/verify-email?token=t").html();
+        let fr = &html[html.find("lang=\"fr\"").expect("a French half")..];
+        for mark in [" :", " ?", " !", " ;"] {
+            assert!(!fr.contains(mark), "a breakable space before {mark:?} in the French half");
+        }
+        assert!(fr.contains("navigateur\u{a0}:"));
     }
 
     #[test]
