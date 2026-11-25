@@ -174,7 +174,7 @@ fn words(lang: Lang) -> Words {
             submit_in: "Sign in",
             submit_up: "Create account",
             switch_to_up: "No account?",
-            switch_to_up_link: "Create one",
+            switch_to_up_link: "Create an account",
             switch_to_in: "Already have an account?",
             switch_to_in_link: "Sign in",
             password_hint: "At least 10 characters.",
@@ -207,7 +207,7 @@ fn words(lang: Lang) -> Words {
             submit_in: "Se connecter",
             submit_up: "Créer le compte",
             switch_to_up: "Pas de compte ?",
-            switch_to_up_link: "Créez-en un",
+            switch_to_up_link: "Créer un compte",
             switch_to_in: "Vous avez déjà un compte ?",
             switch_to_in_link: "Se connecter",
             password_hint: "Au moins 10 caractères.",
@@ -258,13 +258,14 @@ fn page_with(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCo
         "<!doctype html>\n<html lang=\"{lang}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <meta name=\"robots\" content=\"noindex\">\
-         <title>{title} - Raye</title><link rel=\"stylesheet\" href=\"/static/account.css\">\
+         <title>{title} - Raye</title><link rel=\"stylesheet\" href=\"{css}\">\
          {js}</head>\
-         <body class=\"site\">{bar}<main class=\"card\">{body}</main></body></html>",
+         <body class=\"flow\">{frame}</body></html>",
         lang = if lang == Lang::Fr { "fr" } else { "en" },
         title = escape(title),
-        bar = flow_bar(lang),
+        frame = flow_frame(lang, "/signin", body),
         js = if script { "<script src=\"/static/account.js\" defer></script>" } else { "" },
+        css = css_href(),
     );
     let mut res = (status, Html(html)).into_response();
     let h = res.headers_mut();
@@ -285,13 +286,39 @@ fn page_with(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCo
     res
 }
 
-/// The top bar on the sign-in and link pages: the eye and the language.
-/// No account menu: these pages are the way in.
-fn flow_bar(lang: Lang) -> String {
-    let (code, name, brand) = if lang == Lang::Fr { ("en", "English", "Compte Raye") } else { ("fr", "Français", "Raye account") };
+/// The frame of every page someone sees before they are signed in: one
+/// centred column -- the eye and the name, the card, then a quiet footer
+/// with the language and the legal pages -- so nothing floats off to a side.
+pub fn flow_frame(lang: Lang, back: &str, body: &str) -> String {
+    let fr = lang == Lang::Fr;
     format!(
-        "<header class=\"bar\"><span class=\"brand\"><img src=\"/static/raye-eye.png\" alt=\"\" width=\"28\" height=\"28\">\
-         <span>{brand}</span></span><nav class=\"tools\"><a class=\"lang\" href=\"/lang/{code}?back=/signin\" lang=\"{code}\">{name}</a></nav></header>"
+        "<div class=\"column\"><header class=\"masthead\"><span class=\"brand\">\
+         <img src=\"/static/raye-eye.png\" alt=\"\" width=\"32\" height=\"32\"><span>{brand}</span></span></header>\
+         <main class=\"card\">{body}</main>{foot}</div>",
+        brand = if fr { "Compte Raye" } else { "Raye account" },
+        foot = foot(lang, back),
+    )
+}
+
+/// The footer under every page: language, privacy, terms, help.
+pub fn foot(lang: Lang, back: &str) -> String {
+    let fr = lang == Lang::Fr;
+    let (code, name) = if fr { ("en", "English") } else { ("fr", "Français") };
+    let site = "https://www.rayelinux.com";
+    let (privacy, terms, help) = if fr {
+        (format!("{site}/confidentialite/"), format!("{site}/conditions/"), format!("{site}/questions/"))
+    } else {
+        (format!("{site}/en/privacy/"), format!("{site}/en/terms/"), format!("{site}/en/questions/"))
+    };
+    format!(
+        "<footer class=\"foot\"><nav aria-label=\"{nav}\"><a class=\"lang\" href=\"/lang/{code}?back={back}\" lang=\"{code}\" hreflang=\"{code}\">{name}</a>\
+         <a href=\"{privacy}\">{p}</a><a href=\"{terms}\">{t}</a><a href=\"{help}\">{h}</a></nav>\
+         <p>Raye Linux</p></footer>",
+        nav = if fr { "Liens" } else { "Links" },
+        back = escape(back),
+        p = if fr { "Confidentialité" } else { "Privacy" },
+        t = if fr { "Conditions" } else { "Terms" },
+        h = if fr { "Aide" } else { "Help" },
     )
 }
 
@@ -348,36 +375,71 @@ pub fn sign_in(
     } else {
         String::new()
     };
+    // Sign-in comes in two steps, like everywhere else people sign in: the
+    // address first, then the password. The second step is shown for any
+    // well-formed address without looking it up, so it says nothing about
+    // whether an account exists, and asking for it costs no try.
+    let email_ok = crate::oauth::normalize_email(prefill.email).is_some();
+    let password_step = !up && email_ok;
+    let (fields, submit, extra) = if up {
+        (
+            format!(
+                "{name_field}<label for=\"email\">{email}</label>\
+                 <input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username\" required value=\"{v}\">\
+                 <label for=\"password\">{password}</label>\
+                 <input id=\"password\" name=\"password\" type=\"password\" maxlength=\"1024\" autocomplete=\"new-password\" required \
+                 aria-describedby=\"pw-hint\">{password_hint}",
+                email = w.email,
+                v = escape(prefill.email),
+                password = w.password,
+                password_hint = password_hint.replace("<p class=\"hint\">", "<p class=\"hint\" id=\"pw-hint\">"),
+            ),
+            w.submit_up,
+            String::new(),
+        )
+    } else if password_step {
+        (
+            format!(
+                "<div class=\"who\"><span class=\"who-email\">{v}</span>\
+                 <a class=\"who-change\" href=\"{change}\">{change_label}</a></div>\
+                 <input type=\"hidden\" name=\"email\" value=\"{v}\">\
+                 <input type=\"text\" name=\"username\" value=\"{v}\" autocomplete=\"username\" hidden>\
+                 <label for=\"password\">{password}</label>\
+                 <input id=\"password\" name=\"password\" type=\"password\" maxlength=\"1024\" autocomplete=\"current-password\" required autofocus>",
+                v = escape(prefill.email),
+                change = authorize_link(flow, "signin"),
+                change_label = if lang == Lang::Fr { "Changer" } else { "Change" },
+                password = w.password,
+            ),
+            w.submit_in,
+            format!("<p class=\"aside\"><a href=\"/reset-password\">{}</a></p>", w.forgot),
+        )
+    } else {
+        (
+            format!(
+                "<label for=\"email\">{email}</label>\
+                 <input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username\" required autofocus value=\"{v}\">",
+                email = w.email,
+                v = escape(prefill.email),
+            ),
+            if lang == Lang::Fr { "Suivant" } else { "Next" },
+            String::new(),
+        )
+    };
     let body = format!(
         "<h1>{title}</h1><p class=\"lead\">{lead}</p>{error_html}\
          <form method=\"post\" action=\"/oauth/authorize\">{hidden}\
-         <input type=\"hidden\" name=\"action\" value=\"{action}\">{name_field}\
-         <label for=\"email\">{email}</label>\
-         <input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username\" required value=\"{email_value}\">\
-         <label for=\"password\">{password}</label>\
-         <input id=\"password\" name=\"password\" type=\"password\" maxlength=\"1024\" autocomplete=\"{pw_auto}\" required>\
-         {password_hint}<button type=\"submit\">{submit}</button></form>\
-         {forgot_html}\
-         <p class=\"switch\">{switch} <a href=\"{switch_query}\">{switch_link}</a></p>\
-         <p class=\"footer\">{footer}</p>",
+         <input type=\"hidden\" name=\"action\" value=\"{action}\">{fields}\
+         <button type=\"submit\" class=\"primary\">{submit}</button></form>{extra}\
+         <div class=\"divider\"><span>{switch}</span></div>\
+         <a class=\"button secondary\" href=\"{switch_query}\">{switch_link}</a>\
+         <p class=\"fine\">{footer}</p>",
         title = if up { w.title_up } else { w.title_in },
         lead = if up { w.lead_up } else { w.lead_in },
         action = if up { "signup" } else { "signin" },
-        email = w.email,
-        email_value = escape(prefill.email),
-        password = w.password,
-        pw_auto = if up { "new-password" } else { "current-password" },
-        submit = if up { w.submit_up } else { w.submit_in },
         switch = if up { w.switch_to_in } else { w.switch_to_up },
         switch_link = if up { w.switch_to_in_link } else { w.switch_to_up_link },
         footer = w.footer,
-        // Only on the sign-in screen: nobody creating an account has a
-        // password to have forgotten.
-        forgot_html = if up {
-            String::new()
-        } else {
-            format!("<p class=\"switch\"><a href=\"/reset-password\">{}</a></p>", w.forgot)
-        },
     );
     page(app, lang, if up { w.title_up } else { w.title_in }, &body, status)
 }
@@ -633,7 +695,7 @@ fn error_line(lang: Lang, m: Msg) -> String {
     format!("<p class=\"error\" role=\"alert\">{}</p>", msg(lang, m))
 }
 
-fn urlencode(s: &str) -> String {
+pub fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3);
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
@@ -646,6 +708,18 @@ fn urlencode(s: &str) -> String {
 }
 
 const CSS: &str = include_str!("../static/account.css");
+
+/// The stylesheet's address carries a digest of its content: it is cached a
+/// day, and a new release must not be drawn with yesterday's styles.
+pub fn css_href() -> &'static str {
+    static HREF: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        use sha2::Digest;
+        let d = sha2::Sha256::digest(CSS.as_bytes());
+        let hex: String = d.iter().take(6).map(|b| format!("{b:02x}")).collect();
+        format!("/static/account.css?v={hex}")
+    });
+    &HREF
+}
 pub const LOGO: &[u8] = include_bytes!("../static/raye-eye.png");
 
 pub async fn css() -> impl IntoResponse {

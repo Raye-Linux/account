@@ -264,6 +264,16 @@ pub async fn authorize_submit(
         pages::sign_in(&app, lang, &flow, screen, prefill, Some(m), status)
     };
 
+    // The address step of sign-in: nothing is looked up and no try is
+    // spent, the password step is shown for any well-formed address.
+    if !signup && f.password.is_empty() {
+        if normalize_email(&f.email).is_none() {
+            return again(Msg::BadEmail, StatusCode::BAD_REQUEST);
+        }
+        let prefill = Prefill { email: f.email.trim(), display_name: "" };
+        return pages::sign_in(&app, lang, &flow, screen, prefill, None, StatusCode::OK);
+    }
+
     let ip_key = ip.to_string();
     let rule = if signup { ratelimit::SIGN_UP_IP } else { ratelimit::SIGN_IN_IP };
     if !app.limits.take(if signup { "signup-ip" } else { "signin-ip" }, &ip_key, rule) {

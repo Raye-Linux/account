@@ -72,7 +72,8 @@ async fn account_pages_need_a_session() {
         assert!(h[header::LOCATION].to_str().unwrap().starts_with("/signin?next="), "{uri}");
     }
     let (_, _, page) = get(&app, "/signin", "").await;
-    assert!(page.contains("class=\"bar\"") && page.contains("href=\"/signin\""), "the bar offers Sign in");
+    // signed out: the centred sign-in column, no account bar (point 75a)
+    assert!(page.contains("class=\"masthead\"") && !page.contains("class=\"bar\""), "{page}");
     let (s, _, _) = get(&app, "/account/photo", "").await;
     assert_eq!(s, StatusCode::NOT_FOUND);
     app.db.drop_db().await;

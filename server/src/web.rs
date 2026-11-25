@@ -251,13 +251,15 @@ fn shell(app: &Shared, w: &Web, nav: Nav, here: &str, title: &str, body: &str) -
     let html = format!(
         "<!doctype html>\n<html lang=\"{l}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">\
-         <title>{t} - Raye</title><link rel=\"stylesheet\" href=\"/static/account.css\">\
+         <title>{t} - Raye</title><link rel=\"stylesheet\" href=\"{css}\">\
          <script src=\"/static/account.js\" defer></script></head>\
-         <body class=\"site\">{bar}<div class=\"layout\">{side}<main class=\"content\" data-csrf=\"{csrf}\">{body}</main></div></body></html>",
+         <body class=\"site\">{bar}<div class=\"layout\">{side}<main class=\"content\" data-csrf=\"{csrf}\">{body}</main></div>{foot}</body></html>",
         l = if lang == Lang::Fr { "fr" } else { "en" },
         t = escape(title),
+        css = crate::pages::css_href(),
         bar = top_bar(lang, Some(w), here),
         csrf = escape(&w.csrf),
+        foot = crate::pages::foot(lang, here),
     );
     let mut res = Html(html).into_response();
     security_headers(app, &mut res, true);
@@ -269,12 +271,17 @@ fn plain(app: &Shared, lang: Lang, who: Option<&Web>, title: &str, body: &str, s
     let html = format!(
         "<!doctype html>\n<html lang=\"{l}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">\
-         <title>{t} - Raye</title><link rel=\"stylesheet\" href=\"/static/account.css\">\
+         <title>{t} - Raye</title><link rel=\"stylesheet\" href=\"{css}\">\
          <script src=\"/static/account.js\" defer></script></head>\
-         <body class=\"site\">{bar}<main class=\"card\">{body}</main></body></html>",
+         <body class=\"flow\">{frame}</body></html>",
         l = if lang == Lang::Fr { "fr" } else { "en" },
         t = escape(title),
-        bar = top_bar(lang, who, "/account"),
+        css = crate::pages::css_href(),
+        frame = match who {
+            // signed in: the bar with the account menu stays, the card sits under it
+            Some(_) => format!("{}<div class=\"column\"><main class=\"card\">{body}</main></div>", top_bar(lang, who, "/account")),
+            None => crate::pages::flow_frame(lang, "/account", body),
+        },
     );
     let mut res = (status, Html(html)).into_response();
     security_headers(app, &mut res, true);
@@ -345,27 +352,56 @@ pub async fn signin_page(State(app): State<Shared>, lang: Lang, MaybeWeb(who): M
 }
 
 fn signin_form(app: &Shared, lang: Lang, next: &str, error: Option<&str>, status: StatusCode) -> Response {
+    signin_step(app, lang, next, "", error, status)
+}
+
+/// Two steps, the address then the password. `email` empty: the first step.
+/// The second is shown for any well-formed address without a lookup, so it
+/// tells nobody whether an account exists.
+fn signin_step(app: &Shared, lang: Lang, next: &str, email: &str, error: Option<&str>, status: StatusCode) -> Response {
     let ts = OffsetDateTime::now_utc().unix_timestamp();
     let mac = form_mac(app, "signin", "", ts, next);
+    let password_step = crate::oauth::normalize_email(email).is_some();
+    let fields = if password_step {
+        format!(
+            "<input type=\"hidden\" name=\"action\" value=\"password\">\
+             <div class=\"who\"><span class=\"who-email\">{v}</span><a class=\"who-change\" href=\"/signin?next={n}\">{change}</a></div>\
+             <input type=\"hidden\" name=\"email\" value=\"{v}\"><input type=\"text\" name=\"username\" value=\"{v}\" autocomplete=\"username\" hidden>\
+             <label for=\"password\">{pw}</label><input id=\"password\" name=\"password\" type=\"password\" maxlength=\"1024\" autocomplete=\"current-password\" required autofocus>",
+            v = escape(email.trim()),
+            n = escape(&crate::pages::urlencode(next)),
+            change = tr(lang, "Change", "Changer"),
+            pw = tr(lang, "Password", "Mot de passe"),
+        )
+    } else {
+        format!(
+            "<input type=\"hidden\" name=\"action\" value=\"email\">\
+             <label for=\"email\">{e}</label><input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username webauthn\" required autofocus>",
+            e = tr(lang, "Email", "Adresse e-mail"),
+        )
+    };
     let body = format!(
         "<h1>{title}</h1><p class=\"lead\">{lead}</p>{err}\
-         <form method=\"post\" action=\"/signin\"><input type=\"hidden\" name=\"action\" value=\"password\">\
+         <form method=\"post\" action=\"/signin\">\
          <input type=\"hidden\" name=\"next\" value=\"{next}\"><input type=\"hidden\" name=\"ts\" value=\"{ts}\">\
-         <input type=\"hidden\" name=\"mac\" value=\"{mac}\">\
-         <label for=\"email\">{email}</label><input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username webauthn\" required>\
-         <label for=\"password\">{pw}</label><input id=\"password\" name=\"password\" type=\"password\" maxlength=\"1024\" autocomplete=\"current-password\" required>\
-         <button type=\"submit\">{go}</button></form>\
-         <button type=\"button\" class=\"secondary\" data-passkey=\"signin\" data-next=\"{next}\" hidden>{pk}</button>\
-         <p class=\"switch\"><a href=\"/reset-password\">{forgot}</a></p>",
+         <input type=\"hidden\" name=\"mac\" value=\"{mac}\">{fields}\
+         <button type=\"submit\" class=\"primary\">{go}</button></form>{after}",
         title = tr(lang, "Sign in", "Se connecter"),
         lead = tr(lang, "Use your Raye account.", "Utilisez votre compte Raye."),
         err = error.map(alert).unwrap_or_default(),
         next = escape(next),
-        email = tr(lang, "Email", "Adresse e-mail"),
-        pw = tr(lang, "Password", "Mot de passe"),
-        go = tr(lang, "Next", "Suivant"),
-        pk = tr(lang, "Sign in with a passkey", "Se connecter avec une clé d'accès"),
-        forgot = tr(lang, "Forgot your password?", "Mot de passe oublié ?"),
+        go = if password_step { tr(lang, "Sign in", "Se connecter") } else { tr(lang, "Next", "Suivant") },
+        after = if password_step {
+            format!("<p class=\"aside\"><a href=\"/reset-password\">{}</a></p>", tr(lang, "Forgot your password?", "Mot de passe oublié ?"))
+        } else {
+            format!(
+                "<div class=\"divider\"><span>{or}</span></div>\
+                 <button type=\"button\" class=\"secondary wide\" data-passkey=\"signin\" data-next=\"{next}\" hidden>{pk}</button>",
+                or = tr(lang, "or", "ou"),
+                next = escape(next),
+                pk = tr(lang, "Sign in with a passkey", "Se connecter avec une clé d'accès"),
+            )
+        },
     );
     plain(app, lang, None, tr(lang, "Sign in", "Se connecter"), &body, status)
 }
@@ -440,24 +476,33 @@ pub async fn signin_submit(
     let expired = || signin_form(&app, lang, &next, Some(tr(lang, "This page was open too long. Try again.", "Cette page est restée ouverte trop longtemps. Réessayez.")), StatusCode::BAD_REQUEST);
     let too_many = tr(lang, "Too many tries. Wait a few minutes and try again.", "Trop de tentatives. Attendez quelques minutes, puis réessayez.");
     let ip_key = ip.to_string();
+    if f.action == "email" {
+        if !form_mac_ok(&app, "signin", "", f.ts, &f.next, &f.mac) {
+            return expired();
+        }
+        if crate::oauth::normalize_email(&f.email).is_none() {
+            return signin_form(&app, lang, &next, Some(tr(lang, "Enter a valid email address.", "Entrez une adresse e-mail valide.")), StatusCode::BAD_REQUEST);
+        }
+        return signin_step(&app, lang, &next, &f.email, None, StatusCode::OK);
+    }
     if f.action == "password" {
         if !form_mac_ok(&app, "signin", "", f.ts, &f.next, &f.mac) {
             return expired();
         }
         if !app.limits.take("web-signin-ip", &ip_key, ratelimit::SIGN_IN_IP) {
-            return signin_form(&app, lang, &next, Some(too_many), StatusCode::TOO_MANY_REQUESTS);
+            return signin_step(&app, lang, &next, &f.email, Some(too_many), StatusCode::TOO_MANY_REQUESTS);
         }
         let Some(email) = crate::oauth::normalize_email(&f.email) else {
             return signin_form(&app, lang, &next, Some(tr(lang, "That email or password isn't right.", "L'adresse e-mail ou le mot de passe est incorrect.")), StatusCode::UNAUTHORIZED);
         };
         if !app.limits.has("signin-account", &email, ratelimit::SIGN_IN_ACCOUNT) {
-            return signin_form(&app, lang, &next, Some(too_many), StatusCode::TOO_MANY_REQUESTS);
+            return signin_step(&app, lang, &next, &f.email, Some(too_many), StatusCode::TOO_MANY_REQUESTS);
         }
         let id = match crate::oauth::sign_in(&app, &email, &f.password).await {
             Ok(Some(id)) => id,
             Ok(None) => {
                 app.limits.take("signin-account", &email, ratelimit::SIGN_IN_ACCOUNT);
-                return signin_form(&app, lang, &next, Some(tr(lang, "That email or password isn't right.", "L'adresse e-mail ou le mot de passe est incorrect.")), StatusCode::UNAUTHORIZED);
+                return signin_step(&app, lang, &next, &f.email, Some(tr(lang, "That email or password isn't right.", "L'adresse e-mail ou le mot de passe est incorrect.")), StatusCode::UNAUTHORIZED);
             }
             Err(e) => return e.into_response(),
         };
