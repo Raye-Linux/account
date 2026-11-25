@@ -64,7 +64,7 @@ the account empties all of them in one statement.
 - **Your private device key.** The server stores the public half. The private
   half never leaves your PC's keyring.
 
-## The 153 settings that sync
+## The 161 settings that sync
 
 The server refuses any key that is not on this list and checks the shape of
 every value, so the account cannot be used as general storage - and so this
@@ -84,7 +84,7 @@ A wallpaper is kept **by name**, and only for wallpapers that ship with Raye.
 No file of yours is uploaded. A setting left at its default is absent, so a
 new PC never pushes its defaults over your choices.
 
-The other 141 are single entries of a config file in `~/.config`, copied as
+The other 149 are single entries of a config file in `~/.config`, copied as
 they are: a yes/no, a number, or a short text of at most 200 characters with
 no line break, never starting with `!` or `-` and holding no `/`, `..`, `$`
 or backquote, so a value from the account can never be read as a command or
@@ -92,7 +92,7 @@ a path. They come from `common/sync-table.json`, which lists every key
 Raye Settings writes (a test fails when Settings writes a new one the file
 does not mention).
 
-### Personalization (6)
+### Personalization (7)
 
 | File | Group | Key | Where you change it |
 |---|---|---|---|
@@ -102,8 +102,9 @@ does not mention).
 | `kwinrc` | `Plugins` | `blurEnabled` | Personalization > Colors |
 | `kwinrc` | `Plugins` | `contrastEnabled` | Personalization > Colors |
 | `rayerc` | `Windeco` | `AccentBorder` | Personalization > Colors |
+| `rayeshellrc` | `Appearance` | `Look` | Personalization > Taskbar |
 
-### Taskbar and Start (15)
+### Taskbar and Start (21)
 
 | File | Group | Key | Where you change it |
 |---|---|---|---|
@@ -122,8 +123,14 @@ does not mention).
 | `rayeshellrc` | `Taskbar` | `Search` | Personalization > Taskbar |
 | `rayeshellrc` | `Taskbar` | `ShowDesktopCorner` | Personalization > Taskbar |
 | `rayeshellrc` | `Taskbar` | `TaskView` | Personalization > Taskbar |
+| `rayeshellrc` | `Taskbar` | `IconSize` | Personalization > Taskbar |
+| `rayeshellrc` | `Taskbar` | `BarHeight` | Personalization > Taskbar |
+| `rayeshellrc` | `Taskbar` | `AlignIcons` | Personalization > Taskbar |
+| `rayeshellrc` | `Taskbar` | `AutoHide` | Personalization > Taskbar |
+| `rayeshellrc` | `Taskbar` | `SmallButtons` | Personalization > Taskbar |
+| `rayeshellrc` | `Taskbar` | `RecentSearches` | Personalization > Taskbar |
 
-### Language and region (13)
+### Language and region (14)
 
 | File | Group | Key | Where you change it |
 |---|---|---|---|
@@ -140,6 +147,7 @@ does not mention).
 | `rayeshellrc` | `Clock` | `ShowDate` | Time & language > Date & time |
 | `rayeshellrc` | `Clock` | `ShowSeconds` | Time & language > Date & time |
 | `rayeshellrc` | `Clock` | `Use24h` | Time & language > Date & time |
+| `kxkbrc` | `Layout` | `SwitchMode` | Time and language > Typing |
 
 ### Accessibility (31)
 
@@ -329,6 +337,28 @@ stranger could use to open the PC.
 | `~/.config/kioslaverc` | `Proxy Settings` | `httpsProxy` | proxy settings belong to the network this PC sits on |
 | `~/.local/share/applications/<appId>.desktop` | `Desktop Entry` | `PrefersNonDefaultGPU` | which graphics chip an app uses depends on the graphics hardware of this PC |
 | `~/.local/share/applications/<appId>.desktop` | `Desktop Entry` | `X-Raye-GpuChoice` | which graphics chip an app uses depends on the graphics hardware of this PC |
+| `kwinrc` | `Plugins` | `raye_windowsEnabled` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kwinrc` | `Plugins` | `squashEnabled` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kwinrc` | `Plugins` | `raye_maximizeEnabled` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kwinrc` | `Plugins` | `raye_popupsEnabled` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kwinrc` | `Plugins` | `slidingpopupsEnabled` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kwinrc` | `Plugins` | `slideEnabled` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kwinrc` | `Plugins` | `wobblywindowsEnabled` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `rayerc` | `Common` | `ShadowSize` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kdeglobals` | `Raye` | `VisualEffectsMode` | a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry |
+| `kwinrc` | `Effect-trackmouse` | `Control` | goes with the Ctrl-to-find switch (kwinrc Plugins trackmouseEnabled), which Settings writes through a helper this table does not sync yet; the two stay on this PC together |
+| `raye-settingsrc` | `Desktop` | `Next` | the desktop to start next on this PC, tied to its current session id |
+| `raye-settingsrc` | `Desktop` | `ChosenIn` | the desktop to start next on this PC, tied to its current session id |
+| `raye-settingsrc` | `DoNotDisturbSchedule` | `Days` | turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs |
+| `raye-settingsrc` | `DoNotDisturbSchedule` | `Enabled` | turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs |
+| `raye-settingsrc` | `DoNotDisturbSchedule` | `End` | turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs |
+| `raye-settingsrc` | `DoNotDisturbSchedule` | `Start` | turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs |
+| `raye-settingsrc` | `StorageSense` | `Frequency` | cleans this PC's disk with a timer installed here: the value alone would claim a cleanup that never runs elsewhere |
+| `raye-settingsrc` | `StorageSense` | `DownloadsDays` | cleans this PC's disk with a timer installed here: the value alone would claim a cleanup that never runs elsewhere |
+| `ksmserverrc` | `General` | `loginMode` | reopens the apps of this PC's last session; another PC has other apps |
+| `raye-settingsrc` | `WindowsImport` | `Offered` | remembers that this PC already offered to bring files over from Windows |
+| `kcminputrc (written by KWin)` | `Libinput/<vendorId>/<productId>/<deviceName>` | `clickMethodAreas` | set per mouse or touchpad: KWin keeps it under the device's own ids, and another PC has another touchpad |
+| `kcminputrc (written by KWin)` | `Libinput/<vendorId>/<productId>/<deviceName>` | `clickMethodClickfinger` | set per mouse or touchpad: KWin keeps it under the device's own ids, and another PC has another touchpad |
 
 Changed through a tool or D-Bus rather than a config key, and not synced:
 

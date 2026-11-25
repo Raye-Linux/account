@@ -127,6 +127,40 @@ def test_the_watch_unit_watches_every_synced_file():
     assert not missing, "raye-account-watch.path does not watch: " + ", ".join(missing)
 
 
+# Settings also writes through small helpers whose own writeEntry takes a
+# variable, so the scan above sees one site ("<file>:key") and nothing of what
+# the helper is handed. Each helper is named here with the file, group and
+# prefix it writes, and every literal handed to it must be decided.
+HELPERS = {
+    "backends/taskbar.cpp": ("writeShell", "rayeshellrc|Taskbar|"),
+}
+
+
+def test_every_helper_write_is_decided():
+    if LONE:
+        return lone("test_every_helper_write_is_decided")
+    synced, excluded = triples()
+    for path, (helper, prefix) in HELPERS.items():
+        text = (SRC / path).read_text(encoding="utf-8")
+        keys = set(re.findall(r"\b" + helper + r'\("([A-Za-z0-9_]+)"', text))
+        assert keys, f"{path}: no {helper}() call found, the helper list is out of date"
+        listed = set(TABLE["sites"].get(path + ":key", []))
+        missing = sorted(k for k in keys if prefix + k not in listed or prefix + k not in synced | excluded)
+        assert not missing, f"{path} writes these through {helper}() and the table does not decide them: " + ", ".join(missing)
+
+
+# Nothing that opens a door may travel: no password, Wi-Fi key or token is a
+# setting, and the files that hold them are never on the list.
+SECRET_FILES = {"kwalletrc", "kdewallet", "NetworkManager.conf", "system-connections"}
+SECRET_WORDS = re.compile(r"password|passwd|passphrase|psk|secret|token|credential|privatekey", re.I)
+
+
+def test_no_secret_is_ever_synced():
+    bad = [f"{e['file']}|{e['group']}|{e['key']}" for e in TABLE["synced"]
+           if e["file"] in SECRET_FILES or SECRET_WORDS.search(e["key"]) or SECRET_WORDS.search(e["group"])]
+    assert not bad, "these look like secrets and must never sync: " + ", ".join(bad)
+
+
 if __name__ == "__main__":
     bad = 0
     for name, case in sorted(globals().items()):

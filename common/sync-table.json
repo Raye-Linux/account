@@ -1191,6 +1191,74 @@
    "category": "taskbar",
    "type": "bool",
    "page": "Personalization > Taskbar"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "IconSize",
+   "category": "taskbar",
+   "type": "int",
+   "page": "Personalization > Taskbar",
+   "min": 16,
+   "max": 40
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "BarHeight",
+   "category": "taskbar",
+   "type": "int",
+   "page": "Personalization > Taskbar",
+   "min": 40,
+   "max": 72
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "AlignIcons",
+   "category": "taskbar",
+   "type": "text",
+   "page": "Personalization > Taskbar"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "AutoHide",
+   "category": "taskbar",
+   "type": "bool",
+   "page": "Personalization > Taskbar"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "SmallButtons",
+   "category": "taskbar",
+   "type": "text",
+   "page": "Personalization > Taskbar"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "RecentSearches",
+   "category": "taskbar",
+   "type": "bool",
+   "page": "Personalization > Taskbar"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Appearance",
+   "key": "Look",
+   "category": "personalization",
+   "type": "text",
+   "page": "Personalization > Taskbar"
+  },
+  {
+   "file": "kxkbrc",
+   "group": "Layout",
+   "key": "SwitchMode",
+   "category": "language",
+   "type": "text",
+   "page": "Time and language > Typing"
   }
  ],
  "excluded": [
@@ -1547,9 +1615,144 @@
    "group": "Desktop Entry",
    "key": "X-Raye-GpuChoice",
    "why": "which graphics chip an app uses depends on the graphics hardware of this PC"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Plugins",
+   "key": "raye_windowsEnabled",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Plugins",
+   "key": "squashEnabled",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Plugins",
+   "key": "raye_maximizeEnabled",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Plugins",
+   "key": "raye_popupsEnabled",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Plugins",
+   "key": "slidingpopupsEnabled",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Plugins",
+   "key": "slideEnabled",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Plugins",
+   "key": "wobblywindowsEnabled",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "rayerc",
+   "group": "Common",
+   "key": "ShadowSize",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kdeglobals",
+   "group": "Raye",
+   "key": "VisualEffectsMode",
+   "why": "a performance option, chosen for the graphics of this PC: a slow PC must not get the effects a fast one can carry"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Effect-trackmouse",
+   "key": "Control",
+   "why": "goes with the Ctrl-to-find switch (kwinrc Plugins trackmouseEnabled), which Settings writes through a helper this table does not sync yet; the two stay on this PC together"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "Desktop",
+   "key": "Next",
+   "why": "the desktop to start next on this PC, tied to its current session id"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "Desktop",
+   "key": "ChosenIn",
+   "why": "the desktop to start next on this PC, tied to its current session id"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "DoNotDisturbSchedule",
+   "key": "Days",
+   "why": "turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "DoNotDisturbSchedule",
+   "key": "Enabled",
+   "why": "turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "DoNotDisturbSchedule",
+   "key": "End",
+   "why": "turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "DoNotDisturbSchedule",
+   "key": "Start",
+   "why": "turned on together with a timer Settings installs on this PC: the value alone would show the schedule on where no timer runs"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "StorageSense",
+   "key": "Frequency",
+   "why": "cleans this PC's disk with a timer installed here: the value alone would claim a cleanup that never runs elsewhere"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "StorageSense",
+   "key": "DownloadsDays",
+   "why": "cleans this PC's disk with a timer installed here: the value alone would claim a cleanup that never runs elsewhere"
+  },
+  {
+   "file": "ksmserverrc",
+   "group": "General",
+   "key": "loginMode",
+   "why": "reopens the apps of this PC's last session; another PC has other apps"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "WindowsImport",
+   "key": "Offered",
+   "why": "remembers that this PC already offered to bring files over from Windows"
+  },
+  {
+   "file": "kcminputrc (written by KWin)",
+   "group": "Libinput/<vendorId>/<productId>/<deviceName>",
+   "key": "clickMethodAreas",
+   "why": "set per mouse or touchpad: KWin keeps it under the device's own ids, and another PC has another touchpad"
+  },
+  {
+   "file": "kcminputrc (written by KWin)",
+   "group": "Libinput/<vendorId>/<productId>/<deviceName>",
+   "key": "clickMethodClickfinger",
+   "why": "set per mouse or touchpad: KWin keeps it under the device's own ids, and another PC has another touchpad"
   }
  ],
  "sites": {
+  "backends/accessibility.cpp:\"Control\"": [
+   "kwinrc|Effect-trackmouse|Control"
+  ],
   "backends/accessibility.cpp:\"SlowKeys\"": [
    "kaccessrc|Keyboard|SlowKeys"
   ],
@@ -1604,15 +1807,8 @@
   "backends/appearance.cpp:\"AccentColor\"": [
    "kdeglobals|General|AccentColor"
   ],
-  "backends/appearance.cpp:\"TransparencyEffects\"": [
-   "kdeglobals|Raye|TransparencyEffects"
-  ],
   "backends/appearance.cpp:\"accentColorFromWallpaper\"": [
    "kdeglobals|General|accentColorFromWallpaper"
-  ],
-  "backends/appearance.cpp:key": [
-   "kwinrc|Plugins|blurEnabled",
-   "kwinrc|Plugins|contrastEnabled"
   ],
   "backends/autoplay.cpp:\"Enabled\"": [
    "rayeshellrc|AutoPlay|Enabled"
@@ -1649,11 +1845,29 @@
    "mimeapps.list|Default Applications|<mime type>",
    "mimeapps.list|Added Associations|<mime type>"
   ],
+  "backends/desktopenvironment.cpp:\"ChosenIn\"": [
+   "raye-settingsrc|Desktop|ChosenIn"
+  ],
+  "backends/desktopenvironment.cpp:\"Next\"": [
+   "raye-settingsrc|Desktop|Next"
+  ],
   "backends/developer.cpp:\"DeveloperMode\"": [
    "raye-developerrc|General|DeveloperMode"
   ],
   "backends/developer.cpp:\"SshPasswords\"": [
    "raye-developerrc|General|SshPasswords"
+  ],
+  "backends/dndschedule.cpp:\"Days\"": [
+   "raye-settingsrc|DoNotDisturbSchedule|Days"
+  ],
+  "backends/dndschedule.cpp:\"Enabled\"": [
+   "raye-settingsrc|DoNotDisturbSchedule|Enabled"
+  ],
+  "backends/dndschedule.cpp:\"End\"": [
+   "raye-settingsrc|DoNotDisturbSchedule|End"
+  ],
+  "backends/dndschedule.cpp:\"Start\"": [
+   "raye-settingsrc|DoNotDisturbSchedule|Start"
   ],
   "backends/gpupreference.cpp:marker": [
    "~/.local/share/applications/<appId>.desktop|Desktop Entry|X-Raye-GpuChoice"
@@ -1752,6 +1966,31 @@
    "plasmanotifyrc|Applications/<appId>|ShowPopupsInDndMode",
    "plasmanotifyrc|Applications/<appId>|ShowBadges"
   ],
+  "backends/performance.cpp:\"AnimationDurationFactor\"": [
+   "kdeglobals|KDE|AnimationDurationFactor"
+  ],
+  "backends/performance.cpp:\"ShadowSize\"": [
+   "rayerc|Common|ShadowSize"
+  ],
+  "backends/performance.cpp:\"TransparencyEffects\"": [
+   "kdeglobals|Raye|TransparencyEffects"
+  ],
+  "backends/performance.cpp:\"VisualEffectsMode\"": [
+   "kdeglobals|Raye|VisualEffectsMode"
+  ],
+  "backends/performance.cpp:key": [
+   "kwinrc|Plugins|blurEnabled",
+   "kwinrc|Plugins|contrastEnabled",
+   "kwinrc|Plugins|raye_windowsEnabled",
+   "kwinrc|Plugins|squashEnabled",
+   "kwinrc|Plugins|raye_maximizeEnabled",
+   "kwinrc|Plugins|raye_popupsEnabled",
+   "kwinrc|Plugins|slidingpopupsEnabled",
+   "kwinrc|Plugins|slideEnabled"
+  ],
+  "backends/performance.cpp:wobblyKey": [
+   "kwinrc|Plugins|wobblywindowsEnabled"
+  ],
   "backends/permissions.cpp:configKey(QStringLiteral(\"Access\"))": [
    "raye-settingsrc|Privacy|CameraAccess",
    "raye-settingsrc|Privacy|MicrophoneAccess",
@@ -1817,6 +2056,9 @@
    "~/.config/kioslaverc|Proxy Settings|NoProxyFor",
    "~/.config/kioslaverc|Proxy Settings|ReversedException"
   ],
+  "backends/region.cpp:\"SwitchMode\"": [
+   "kxkbrc|Layout|SwitchMode"
+  ],
   "backends/region.cpp:key": [
    "plasma-localerc|Translations|LANGUAGE",
    "plasma-localerc|Formats|LANG",
@@ -1831,10 +2073,16 @@
    "kcminputrc|Keyboard|RepeatDelay",
    "kcminputrc|Keyboard|RepeatRate"
   ],
+  "backends/shelllook.cpp:\"Look\"": [
+   "rayeshellrc|Appearance|Look"
+  ],
   "backends/signin.cpp:\"LockBeforeTurnOffDisplay\"": [
    "powerdevilrc|AC/Display|LockBeforeTurnOffDisplay",
    "powerdevilrc|Battery/Display|LockBeforeTurnOffDisplay",
    "powerdevilrc|LowBattery/Display|LockBeforeTurnOffDisplay"
+  ],
+  "backends/signin.cpp:\"loginMode\"": [
+   "ksmserverrc|General|loginMode"
   ],
   "backends/soundtheme.cpp:\"Enable\"": [
    "kdeglobals|Sounds|Enable"
@@ -1855,6 +2103,12 @@
   "backends/startupapps.cpp:\"Hidden\"": [
    "~/.config/autostart/<name>.desktop|Desktop Entry|Hidden"
   ],
+  "backends/storage.cpp:\"DownloadsDays\"": [
+   "raye-settingsrc|StorageSense|DownloadsDays"
+  ],
+  "backends/storage.cpp:\"Frequency\"": [
+   "raye-settingsrc|StorageSense|Frequency"
+  ],
   "backends/storage.cpp:\"Thumbnails\"": [
    "raye-settingsrc|StorageSense|Thumbnails"
   ],
@@ -1871,7 +2125,13 @@
    "rayeshellrc|Taskbar|Badges",
    "rayeshellrc|Taskbar|Flashing",
    "raye-taskbarrc|Taskbar|AllDisplays",
-   "raye-taskbarrc|Taskbar|MultiDisplayButtons"
+   "raye-taskbarrc|Taskbar|MultiDisplayButtons",
+   "rayeshellrc|Taskbar|IconSize",
+   "rayeshellrc|Taskbar|BarHeight",
+   "rayeshellrc|Taskbar|AlignIcons",
+   "rayeshellrc|Taskbar|AutoHide",
+   "rayeshellrc|Taskbar|SmallButtons",
+   "rayeshellrc|Taskbar|RecentSearches"
   ],
   "backends/textinput.cpp:\"InputMethod\"": [
    "kwinrc|Wayland|InputMethod"
@@ -1884,6 +2144,9 @@
   ],
   "backends/wifi.cpp:\"RandomAddresses\"": [
    "raye-settingsrc|Network|RandomAddresses"
+  ],
+  "backends/windowsimport.cpp:\"Offered\"": [
+   "raye-settingsrc|WindowsImport|Offered"
   ],
   "modulehost.cpp:\"Hidden\"": [
    "raye-settingsrc|Home|Hidden"
@@ -1927,6 +2190,10 @@
   ],
   "qml/pages/devices/TouchpadPage.qml:\"tapToClick\"": [
    "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|tapToClick"
+  ],
+  "qml/pages/devices/TouchpadPage.qml:checked ? \"clickMethodAreas\" : \"clickMethodClickfinger\"": [
+   "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|clickMethodAreas",
+   "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|clickMethodClickfinger"
   ],
   "qml/pages/devices/TouchpadPage.qml:index === 1 ? \"scrollEdge\" : \"scrollTwoFinger\"": [
    "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|scrollEdge",
