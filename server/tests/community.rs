@@ -93,3 +93,38 @@ async fn a_signed_in_visitor_is_sent_back_with_a_ticket_for_their_account() {
     assert_eq!(body["aud"], "raye-community");
     app.db.drop_db().await;
 }
+
+/// Browsers apply form-action to the redirects that follow a form: the
+/// sign-in form that ends on the community site has to name it, or the
+/// browser stops at the last account page.
+#[tokio::test]
+async fn sign_in_pages_let_the_form_end_on_the_community_site() {
+    let csp_of = |h: &axum::http::HeaderMap| h[header::CONTENT_SECURITY_POLICY].to_str().unwrap().to_owned();
+    let form_action = |csp: &str| csp.split(';').map(str::trim).find(|d| d.starts_with("form-action")).unwrap().to_owned();
+
+    let Some(plain) = app().await else { return };
+    let (_, h) = get(&plain, "/signin?next=/account/community/ticket", "").await;
+    assert!(!form_action(&csp_of(&h)).contains("community"), "off until configured");
+    plain.db.drop_db().await;
+
+    let key = SigningKey::from_bytes(&[9u8; 32]);
+    let Some(app) = app_with(move |c| c.community = Some(CommunityIssuer { key, url: COMMUNITY.into() })).await else { return };
+    let (_, h) = get(&app, "/signin?next=/account/community/ticket", "").await;
+    assert_eq!(form_action(&csp_of(&h)), format!("form-action 'self' {COMMUNITY}"));
+
+    // The code page, where the last form of the sign-in is.
+    sign_up(&app, "ben@example.com", "Bureau").await;
+    let (_, page) = app.page("/signin?next=/account/community/ticket").await;
+    let mut f: Vec<(String, String)> = vec![("action".into(), "password".into())];
+    for k in ["next", "ts", "mac"] {
+        f.push((k.into(), hidden(&page, k)));
+    }
+    f.push(("email".into(), "ben@example.com".into()));
+    f.push(("password".into(), PASSWORD.into()));
+    let refs: Vec<(&str, &str)> = f.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let (s, h, page) = app.form("/signin", &refs).await;
+    assert_eq!(s, StatusCode::OK, "{page}");
+    assert!(page.contains("name=\"code\""), "{page}");
+    assert!(form_action(&csp_of(&h)).contains(COMMUNITY), "{}", csp_of(&h));
+    app.db.drop_db().await;
+}

@@ -273,7 +273,7 @@ fn page_with(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCo
     // the redirect that follows the form too.
     let js = if script { "script-src 'self'; connect-src 'self'; " } else { "" };
     // Only the desktop sign-in posts to the loopback callback.
-    let forms = if script { "'self'" } else { "'self' http://127.0.0.1:*" };
+    let forms = crate::community::form_targets(app, if script { "'self'" } else { "'self' http://127.0.0.1:*" });
     let csp = format!(
         "default-src 'none'; {js}style-src 'self'; img-src 'self'; \
          form-action {forms}; \

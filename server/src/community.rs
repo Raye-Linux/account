@@ -88,6 +88,16 @@ impl CommunityIssuer {
 }
 
 /// The same rule as the OAuth state: it lands in a URL.
+/// The form-action sources of a page: browsers apply form-action to the
+/// redirects that follow a form, and the sign-in form that started from
+/// the community ends there.
+pub fn form_targets(app: &Shared, base: &str) -> String {
+    match app.config.community.as_ref() {
+        Some(c) => format!("{base} {}", c.url),
+        None => base.to_owned(),
+    }
+}
+
 fn state_ok(s: &str) -> bool {
     (16..=128).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
