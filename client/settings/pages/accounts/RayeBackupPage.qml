@@ -59,6 +59,16 @@ PageScaffold {
     }
 
     SectionHeader { text: i18nc("@title", "Remember my preferences") }
+    ToggleCard {
+        Layout.fillWidth: true
+        searchId: "sync-settings"
+        iconName: "folder-sync"
+        title: i18nc("@label", "Sync my settings")
+        description: i18nc("@info", "Your Raye settings follow you to every PC signed in to this account. Passwords and Wi-Fi networks never leave this PC.")
+        enabled: RayeAccount.signedIn
+        checked: RayeAccount.sync.settings !== false
+        onToggled: RayeAccount.setSync("settings", checked)
+    }
 
     Repeater {
         model: [
@@ -67,7 +77,7 @@ PageScaffold {
               text: i18nc("@info", "Theme, colors, accent color and wallpaper") },
             { id: "taskbar", icon: "org.raye.settings-taskbar", fallback: "preferences-desktop",
               title: i18nc("@label", "Taskbar"),
-              text: i18nc("@info", "Pinned apps on the taskbar") },
+              text: i18nc("@info", "Pinned apps, size and alignment of the taskbar") },
             { id: "language", icon: "preferences-desktop-locale",
               title: i18nc("@label", "Language preferences"),
               text: i18nc("@info", "Display language, formats and keyboard layouts") },
@@ -86,7 +96,7 @@ PageScaffold {
             iconFallback: modelData.fallback || ""
             title: modelData.title
             description: modelData.text
-            enabled: RayeAccount.signedIn
+            enabled: RayeAccount.signedIn && RayeAccount.sync.settings !== false
             checked: RayeAccount.sync[modelData.id] !== false
             onToggled: RayeAccount.setSync(modelData.id, checked)
         }

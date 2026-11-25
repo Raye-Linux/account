@@ -46,9 +46,10 @@ SEARCH_ID = re.compile(r'\bsearchId\s*:\s*"([^"]+)"')
 # It is a completeness figure, not a breakage: it goes to 0 the day the
 # rows land, and every one of them is a row somebody has to write (a
 # label and its keywords, in both languages -- content, not a path).
-# Measured 2026-11-06: 11.
+# Measured 2026-11-06: 11. 2026-11-25: 12, for the Sync my settings
+# switch (sync-settings) on the Raye backup page.
 #
-# One of the 11 is not a row anyone can write: RayeBackupPage.qml says
+# One of them is not a row anyone can write: RayeBackupPage.qml says
 #    searchId: "sync-" + modelData.id
 # inside a Repeater, and the expression above -- in C++ as here -- reads
 # the literal and comes away with "sync-". The four real anchors are
@@ -56,7 +57,7 @@ SEARCH_ID = re.compile(r'\bsearchId\s*:\s*"([^"]+)"')
 # Before ST-27 turns the pairing strict, that expression has to learn to
 # leave a concatenated searchId alone, or it will demand a row called
 # "sync-" for ever.
-OWED_ANCHORS = 11
+OWED_ANCHORS = 12
 
 
 def lone(name):

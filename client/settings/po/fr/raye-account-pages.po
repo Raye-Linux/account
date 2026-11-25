@@ -302,8 +302,8 @@ msgid "Taskbar"
 msgstr "Barre des tâches"
 
 msgctxt "@info"
-msgid "Pinned apps on the taskbar"
-msgstr "Applications épinglées dans la barre des tâches"
+msgid "Pinned apps, size and alignment of the taskbar"
+msgstr "Applications épinglées, taille et alignement de la barre des tâches"
 
 msgctxt "@label"
 msgid "Language preferences"
@@ -553,3 +553,13 @@ msgstr "Installez les mises à jour pour la récupérer."
 msgctxt "@info"
 msgid "Your other PCs get it too"
 msgstr "Vos autres PC la reçoivent aussi"
+
+#: RayeBackupPage.qml
+msgctxt "@label"
+msgid "Sync my settings"
+msgstr "Synchroniser mes réglages"
+
+#: RayeBackupPage.qml
+msgctxt "@info"
+msgid "Your Raye settings follow you to every PC signed in to this account. Passwords and Wi-Fi networks never leave this PC."
+msgstr "Vos réglages Raye vous suivent sur chaque PC connecté à ce compte. Les mots de passe et les réseaux Wi-Fi ne quittent jamais ce PC."

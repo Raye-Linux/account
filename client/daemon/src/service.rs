@@ -453,6 +453,7 @@ fn public_state(s: &State, busy: bool) -> Value {
         "server": s.server,
         "profileMode": s.profile_mode.id(),
         "sync": {
+            "settings": s.category_on(crate::sync::SETTINGS_SWITCH),
             "personalization": s.category_on("personalization"),
             "taskbar": s.category_on("taskbar"),
             "language": s.category_on("language"),
@@ -607,7 +608,9 @@ impl Account {
                 s.apps_sync = on;
                 s.installs_hash.clear();
             });
-        } else if raye_account_common::keys::Category::from_id(&category).is_some() {
+        } else if category == crate::sync::SETTINGS_SWITCH
+            || raye_account_common::keys::Category::from_id(&category).is_some()
+        {
             self.shared.update(|s| s.set_category(&category, on));
         } else {
             return Err(fdo::Error::InvalidArgs(category));

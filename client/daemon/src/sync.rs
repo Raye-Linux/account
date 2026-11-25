@@ -26,8 +26,14 @@ pub fn hash(v: Option<&Value>) -> String {
     }
 }
 
+/// The switch for all settings at once, beside the per-category ones. Off,
+/// nothing is sent or taken; each category keeps its own choice for later.
+pub const SETTINGS_SWITCH: &str = "settings";
+
 fn enabled(state: &State, key: &str) -> bool {
-    keys::category_of(key).is_some_and(|c| state.category_on(c.id())) && Local::supports(key)
+    state.category_on(SETTINGS_SWITCH)
+        && keys::category_of(key).is_some_and(|c| state.category_on(c.id()))
+        && Local::supports(key)
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -310,6 +316,27 @@ mod tests {
         assert!(r.applied.is_empty());
         assert!(changes_to_push(&state, &local, &|_| "t".into()).is_empty());
         assert!(kde.calls.borrow().is_empty());
+    }
+
+    #[test]
+    fn the_main_switch_stops_every_category_and_keeps_their_choices() {
+        let kde = fake(None);
+        std::fs::write(kde.dir.join("rayeshellrc"), "[Taskbar]\nAlignment=left\n").unwrap();
+        let local = Local { config: kde.dir.clone(), system_config: vec![], data_dirs: vec![], exec: &kde };
+        let mut state = State::default();
+        state.set_category("system", false);
+        state.set_category(SETTINGS_SWITCH, false);
+        assert!(changes_to_push(&state, &local, &|_| "t".into()).is_empty(), "settings sync is off");
+        let page = SettingsPage { rev: 1, items: vec![item("appearance.accentColor", json!("#7b3cff"), 1)] };
+        let mut r = Report::default();
+        take_pulled(&mut state, &local, &page, &mut r);
+        assert!(r.applied.is_empty());
+        assert!(kde.calls.borrow().is_empty());
+        // Back on: each category is as it was left.
+        state.set_category(SETTINGS_SWITCH, true);
+        let keys: Vec<String> = changes_to_push(&state, &local, &|_| "t".into()).into_iter().map(|c| c.key).collect();
+        assert!(keys.iter().any(|k| k.contains("Alignment")), "{keys:?}");
+        assert!(!state.category_on("system"));
     }
 
     #[test]
