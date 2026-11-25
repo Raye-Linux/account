@@ -17,7 +17,12 @@ use std::sync::Mutex;
 pub struct Mail {
     pub to: String,
     pub subject: String,
+    /// The plain text, English then French. It is also what the HTML part
+    /// is built from, so the two parts can never say different things.
     pub body: String,
+    /// The button the HTML part draws for the link of the letter, in English
+    /// and French. None: the letter has no link to press (a code, a notice).
+    pub action: Option<(&'static str, &'static str)>,
 }
 
 /// Where mail goes.
@@ -84,14 +89,7 @@ impl Mailer {
             Mailer::Sendmail(path) => {
                 use std::io::Write;
                 use std::process::{Command, Stdio};
-                let letter = format!(
-                    "From: Raye <{from}>\r\nTo: {}\r\nSubject: {}\r\n\
-                     MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\
-                     Auto-Submitted: auto-generated\r\n\r\n{}",
-                    m.to,
-                    m.subject,
-                    m.body.replace('\n', "\r\n")
-                );
+                let letter = m.render(from);
                 // The recipient is given on the command line, never read back
                 // from the headers. -i: a lone dot in the body is not the end.
                 let mut child = Command::new(path)
@@ -116,12 +114,153 @@ impl Mailer {
     }
 }
 
+
+/// The logo drawn at the top of every letter, carried inside the message
+/// (multipart/related) rather than fetched: a remote image is a beacon that
+/// tells a sender when and where a letter was opened, and most clients block
+/// it anyway.
+const LOGO_CID: &str = "raye-logo@rayelinux.com";
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// One language half of the plain text, drawn as HTML: the paragraph that is
+/// only a link becomes the button (and the address under it, for clients
+/// that draw no buttons), an indented one becomes the code box, the others
+/// stay paragraphs. Built from the text so the two parts always agree.
+fn html_half(text: &str, lang: &str, label: Option<&str>) -> String {
+    let mut out = format!("<div lang=\"{lang}\" style=\"padding:0 0 8px\">");
+    for para in text.trim().split("\n\n") {
+        let trimmed = para.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.starts_with("https://") || trimmed.starts_with("http://") {
+            let link = esc(trimmed);
+            if let Some(label) = label {
+                out.push_str(&format!(
+                    "<p style=\"margin:24px 0\"><a class=\"btn\" href=\"{link}\" style=\"display:inline-block;padding:12px 22px;\
+                     background:#7B3CFF;color:#ffffff;font-weight:600;text-decoration:none;border-radius:6px\">{}</a></p>",
+                    esc(label)
+                ));
+            }
+            out.push_str(&format!(
+                "<p class=\"fine\" style=\"margin:0 0 16px;font-size:13px;color:#6b6873;word-break:break-all\">{}<br><a href=\"{link}\" style=\"color:#6A2FE6\">{link}</a></p>",
+                if lang == "fr" { "Ou copiez cette adresse dans votre navigateur :" } else { "Or paste this address in your browser:" }
+            ));
+        } else if para.starts_with("    ") {
+            out.push_str(&format!(
+                "<p class=\"code\" style=\"margin:20px 0;padding:14px 18px;font:600 26px/1.2 'Cascadia Mono',Consolas,monospace;\
+                 letter-spacing:6px;background:#F1F0F4;color:#141318;border-radius:8px;text-align:center\">{}</p>",
+                esc(trimmed)
+            ));
+        } else {
+            let joined = trimmed.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+            out.push_str(&format!("<p style=\"margin:0 0 14px\">{}</p>", esc(&joined)));
+        }
+        // a line break between paragraphs keeps every line of the part far
+        // under the 998 octets an 8bit body may carry
+        out.push('\n');
+    }
+    out.push_str("</div>");
+    out
+}
+
+impl Mail {
+    /// The HTML part: light by default, dark where the reader's client asks
+    /// for it, one column that fits a phone, no script, no remote content.
+    pub fn html(&self) -> String {
+        let (en, fr) = match self.body.split_once("\n--\n") {
+            Some((a, b)) => (a, b),
+            None => (self.body.as_str(), ""),
+        };
+        let (label_en, label_fr) = match self.action {
+            Some((e, f)) => (Some(e), Some(f)),
+            None => (None, None),
+        };
+        let fr_html = if fr.trim().is_empty() {
+            String::new()
+        } else {
+            format!("<hr style=\"border:0;border-top:1px solid #E4E2E8;margin:24px 0\">{}", html_half(fr, "fr", label_fr))
+        };
+        format!(
+            "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n\
+             <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\
+             <meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\">\n\
+             <title>{title}</title>\n<style>\n\
+             @media (prefers-color-scheme: dark) {{\n\
+             body, .page {{ background:#100F13 !important; }}\n\
+             .card {{ background:#1B1A20 !important; color:#F1F0F4 !important; border-color:#2A2930 !important; }}\n\
+             .fine, .foot {{ color:#B5B3BC !important; }}\n\
+             .fine a {{ color:#B48CFF !important; }}\n\
+             .code {{ background:#26252C !important; color:#F1F0F4 !important; }}\n\
+             hr {{ border-top-color:#2A2930 !important; }}\n\
+             }}\n</style></head>\n\
+             <body style=\"margin:0;padding:0;background:#F4F3F6\">\n\
+             <table role=\"presentation\" class=\"page\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#F4F3F6\"><tr><td align=\"center\" style=\"padding:32px 16px\">\n\
+             <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px\">\n\
+             <tr><td style=\"padding:0 4px 18px;font:600 16px/1 Inter,'Segoe UI',Roboto,Arial,sans-serif;color:#7B3CFF\">\
+             <img src=\"cid:{LOGO_CID}\" width=\"28\" height=\"28\" alt=\"\" style=\"vertical-align:middle;margin-right:10px;border:0\">\
+             <span style=\"vertical-align:middle\">Raye</span></td></tr>\n\
+             <tr><td class=\"card\" style=\"padding:32px 32px 18px;background:#ffffff;color:#141318;border:1px solid #E4E2E8;border-radius:10px;\
+             font:15px/1.55 Inter,'Segoe UI',Roboto,Arial,sans-serif\">\n{en_html}\n{fr_html}\n</td></tr>\n\
+             <tr><td class=\"foot\" style=\"padding:18px 4px;font:12px/1.5 Inter,'Segoe UI',Roboto,Arial,sans-serif;color:#6b6873\">\
+             Raye Linux &middot; rayelinux.com<br>\
+             Raye never asks for your password in a message. &middot; Raye ne demande jamais votre mot de passe par message.</td></tr>\n\
+             </table></td></tr></table>\n</body></html>\n",
+            title = esc(&self.subject),
+            en_html = html_half(en, "en", label_en),
+        )
+    }
+
+    /// The whole message as handed to the submission binary: plain text and
+    /// HTML as alternatives, the logo inside. 8bit parts, short lines.
+    pub fn render(&self, from: &str) -> String {
+        use base64::Engine;
+        // The boundaries are fixed strings no part can contain: the text is
+        // ours, and the HTML and base64 alphabets have no "=_".
+        let alt = "=_raye_alt_7f3c";
+        let rel = "=_raye_rel_7f3c";
+        let logo = base64::engine::general_purpose::STANDARD.encode(crate::pages::LOGO);
+        let logo = logo.as_bytes().chunks(76).map(|c| std::str::from_utf8(c).unwrap()).collect::<Vec<_>>().join("\r\n");
+        let crlf = |s: &str| s.replace("\r\n", "\n").replace('\n', "\r\n");
+        format!(
+            "From: Raye <{from}>\r\nTo: {to}\r\nSubject: {subject}\r\n\
+             MIME-Version: 1.0\r\nAuto-Submitted: auto-generated\r\n\
+             Content-Type: multipart/alternative; boundary=\"{alt}\"\r\n\r\n\
+             --{alt}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n{text}\r\n\
+             --{alt}\r\nContent-Type: multipart/related; boundary=\"{rel}\"\r\n\r\n\
+             --{rel}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n{html}\r\n\
+             --{rel}\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\n\
+             Content-ID: <{LOGO_CID}>\r\nContent-Disposition: inline; filename=\"raye.png\"\r\n\r\n{logo}\r\n\
+             --{rel}--\r\n--{alt}--\r\n",
+            to = self.to,
+            subject = encode_subject(&self.subject),
+            text = crlf(&self.body),
+            html = crlf(&self.html()),
+        )
+    }
+}
+
+/// A subject with accents goes out as an RFC 2047 encoded word, so an old
+/// relay cannot mangle it; a plain one is left readable.
+fn encode_subject(s: &str) -> String {
+    use base64::Engine;
+    if s.is_ascii() {
+        s.to_owned()
+    } else {
+        format!("=?utf-8?B?{}?=", base64::engine::general_purpose::STANDARD.encode(s))
+    }
+}
+
 /// English and French in one letter: the server does not know which the
 /// reader prefers once the browser is gone, and guessing wrong on a password
 /// reset is worse than two short paragraphs.
 pub fn verify_email_letter(link: &str) -> Mail {
     Mail {
         to: String::new(),
+        action: Some(("Confirm my address", "Confirmer mon adresse")),
         subject: "Confirm your email address - Confirmez votre adresse".into(),
         body: format!(
             "Hello,\n\n\
@@ -135,7 +274,7 @@ pub fn verify_email_letter(link: &str) -> Mail {
              votre compte Raye :\n\n\
              {link}\n\n\
              Le lien fonctionne une seule fois et expire dans 24 heures. Si vous\n\
-             n'avez rien demande, ignorez ce message : rien ne change.\n"
+             n'avez rien demandé, ignorez ce message : rien ne change.\n"
         ),
     }
 }
@@ -143,7 +282,8 @@ pub fn verify_email_letter(link: &str) -> Mail {
 pub fn reset_password_letter(link: &str) -> Mail {
     Mail {
         to: String::new(),
-        subject: "Reset your Raye password - Reinitialiser votre mot de passe".into(),
+        action: Some(("Choose a new password", "Choisir un nouveau mot de passe")),
+        subject: "Reset your Raye password - Réinitialiser votre mot de passe".into(),
         body: format!(
             "Hello,\n\n\
              Open this link to choose a new password for your Raye account:\n\n\
@@ -158,9 +298,9 @@ pub fn reset_password_letter(link: &str) -> Mail {
              Ouvrez ce lien pour choisir un nouveau mot de passe :\n\n\
              {link}\n\n\
              Le lien fonctionne une seule fois et expire dans 30 minutes. Chaque PC\n\
-             connecte au compte vous demandera ensuite de vous reconnecter.\n\n\
-             Si vous n'avez rien demande, ignorez ce message : votre mot de passe\n\
-             n'a pas change.\n\n\
+             connecté au compte vous demandera ensuite de vous reconnecter.\n\n\
+             Si vous n'avez rien demandé, ignorez ce message : votre mot de passe\n\
+             n'a pas changé.\n\n\
              Raye ne demande jamais ce mot de passe dans une application.\n"
         ),
     }
@@ -169,7 +309,8 @@ pub fn reset_password_letter(link: &str) -> Mail {
 pub fn confirm_signup_letter(link: &str) -> Mail {
     Mail {
         to: String::new(),
-        subject: "Finish creating your Raye account - Terminez la creation de votre compte".into(),
+        action: Some(("Finish creating my account", "Terminer la création de mon compte")),
+        subject: "Finish creating your Raye account - Terminez la création de votre compte".into(),
         body: format!(
             "Hello,\n\n\
              Open this link to finish creating your Raye account:\n\n\
@@ -179,11 +320,11 @@ pub fn confirm_signup_letter(link: &str) -> Mail {
              the link: ignore this message and no account is made.\n\n\
              --\n\n\
              Bonjour,\n\n\
-             Ouvrez ce lien pour terminer la creation de votre compte Raye :\n\n\
+             Ouvrez ce lien pour terminer la création de votre compte Raye :\n\n\
              {link}\n\n\
              Le lien fonctionne une seule fois et expire dans 24 heures. La personne\n\
-             qui a rempli le formulaire a choisi le mot de passe. Si ce n'etait pas\n\
-             vous, n'ouvrez pas le lien : ignorez ce message, aucun compte n'est cree.\n"
+             qui a rempli le formulaire a choisi le mot de passe. Si ce n'était pas\n\
+             vous, n'ouvrez pas le lien : ignorez ce message, aucun compte n'est créé.\n"
         ),
     }
 }
@@ -191,6 +332,7 @@ pub fn confirm_signup_letter(link: &str) -> Mail {
 pub fn sign_in_code_letter(code: &str) -> Mail {
     Mail {
         to: String::new(),
+        action: None,
         subject: "Your Raye sign-in code - Votre code de connexion Raye".into(),
         body: format!(
             "Hello,\n\n\
@@ -200,11 +342,11 @@ pub fn sign_in_code_letter(code: &str) -> Mail {
              \"Forgot your password?\". Never give this code to anyone.\n\n\
              --\n\n\
              Bonjour,\n\n\
-             Votre code pour vous connecter a votre compte Raye :\n\n    {code}\n\n\
-             Il fonctionne une seule fois, pendant 10 minutes. Si vous n'etes pas\n\
-             en train de vous connecter, quelqu'un connait votre mot de passe :\n\
-             changez-le depuis la page de connexion avec \"Mot de passe oublie ?\".\n\
-             Ne donnez jamais ce code a personne.\n"
+             Votre code pour vous connecter à votre compte Raye :\n\n    {code}\n\n\
+             Il fonctionne une seule fois, pendant 10 minutes. Si vous n'êtes pas\n\
+             en train de vous connecter, quelqu'un connaît votre mot de passe :\n\
+             changez-le depuis la page de connexion avec \"Mot de passe oublié ?\".\n\
+             Ne donnez jamais ce code à personne.\n"
         ),
     }
 }
@@ -214,7 +356,8 @@ pub fn sign_in_code_letter(code: &str) -> Mail {
 pub fn reset_started_letter() -> Mail {
     Mail {
         to: String::new(),
-        subject: "A password reset was started - Reinitialisation du mot de passe".into(),
+        action: None,
+        subject: "A password reset was started - Réinitialisation du mot de passe".into(),
         body: "Hello,\n\n\
              Someone proved they are you with your authenticator app or a passkey\n\
              and is choosing a new password for your Raye account.\n\n\
@@ -223,12 +366,12 @@ pub fn reset_started_letter() -> Mail {
              from Security on account.rayelinux.com.\n\n\
              --\n\n\
              Bonjour,\n\n\
-             Quelqu'un a prouve etre vous avec votre application d'authentification\n\
-             ou une cle d'acces, et choisit un nouveau mot de passe pour votre\n\
+             Quelqu'un a prouvé être vous avec votre application d'authentification\n\
+             ou une clé d'accès, et choisit un nouveau mot de passe pour votre\n\
              compte Raye.\n\n\
-             Si ce n'etait pas vous, reinitialisez votre mot de\n\
+             Si ce n'était pas vous, réinitialisez votre mot de\n\
              passe depuis la page de connexion, puis retirez cet appareil dans\n\
-             Securite sur account.rayelinux.com.\n"
+             Sécurité sur account.rayelinux.com.\n"
             .into(),
     }
 }
@@ -238,7 +381,8 @@ pub fn reset_started_letter() -> Mail {
 pub fn already_registered_letter(reset_link: &str) -> Mail {
     Mail {
         to: String::new(),
-        subject: "You already have a Raye account - Vous avez deja un compte Raye".into(),
+        action: Some(("Choose a new password", "Choisir un nouveau mot de passe")),
+        subject: "You already have a Raye account - Vous avez déjà un compte Raye".into(),
         body: format!(
             "Hello,\n\n\
              Someone tried to create a Raye account with this address. There is\n\
@@ -247,11 +391,11 @@ pub fn already_registered_letter(reset_link: &str) -> Mail {
              If it wasn't you, ignore this message: nothing changed.\n\n\
              --\n\n\
              Bonjour,\n\n\
-             Quelqu'un a essaye de creer un compte Raye avec cette adresse. Il en\n\
-             existe deja un. Connectez-vous avec, ou choisissez un nouveau mot de\n\
+             Quelqu'un a essayé de créer un compte Raye avec cette adresse. Il en\n\
+             existe déjà un. Connectez-vous avec, ou choisissez un nouveau mot de\n\
              passe ici :\n\n\
              {reset_link}\n\n\
-             Si ce n'etait pas vous, ignorez ce message : rien n'a change.\n"
+             Si ce n'était pas vous, ignorez ce message : rien n'a changé.\n"
         ),
     }
 }
@@ -278,7 +422,7 @@ mod tests {
     fn the_outbox_is_bounded() {
         let o = Outbox::default();
         for i in 0..OUTBOX_MAX + 20 {
-            o.push(Mail { to: format!("{i}@x.test"), subject: String::new(), body: String::new() });
+            o.push(Mail { to: format!("{i}@x.test"), subject: String::new(), body: String::new(), action: None });
         }
         assert_eq!(o.all().len(), OUTBOX_MAX);
         // The oldest went, the newest stayed.
@@ -327,5 +471,50 @@ mod tests {
             assert!(mail.body.contains("ignore this message"), "{}", mail.subject);
             assert!(mail.body.contains("ignorez ce message"), "{}", mail.subject);
         }
+    }
+
+    /// Point 75c: every letter has an HTML part in Raye's colours with a real
+    /// button for its link, works in dark mode and on a phone, carries its
+    /// logo inside, and the plain text stays as the alternative.
+    #[test]
+    fn every_letter_is_a_designed_html_letter_with_a_text_fallback() {
+        for mail in [
+            verify_email_letter("https://a/x?token=K&n=1"),
+            reset_password_letter("https://a/x?token=K&n=1"),
+            confirm_signup_letter("https://a/x?token=K&n=1"),
+            already_registered_letter("https://a/x?token=K&n=1"),
+            sign_in_code_letter("482913"),
+            reset_started_letter(),
+        ] {
+            let html = mail.html();
+            assert!(html.contains("lang=\"en\"") && html.contains("lang=\"fr\""), "{}", mail.subject);
+            assert!(html.contains("prefers-color-scheme: dark"), "dark mode");
+            assert!(html.contains("name=\"viewport\"") && html.contains("max-width:560px"), "phone width");
+            assert!(html.contains("cid:raye-logo@rayelinux.com"), "logo carried inside");
+            assert!(!html.contains("<script") && !html.contains("src=\"http"), "no script, no remote image");
+            if let Some((en, fr)) = mail.action {
+                assert!(html.contains(&format!(">{en}</a>")) && html.contains(&format!(">{fr}</a>")), "button");
+                // escaped once, as an attribute should be
+                assert_eq!(html.matches("href=\"https://a/x?token=K&amp;n=1\"").count(), 4, "button + address, per language");
+            }
+            let raw = mail.render("bonjour@rayelinux.com");
+            assert!(raw.contains("multipart/alternative") && raw.contains("Content-Type: text/plain; charset=utf-8"));
+            assert!(raw.contains("Content-Type: text/html; charset=utf-8") && raw.contains("Content-ID: <raye-logo@rayelinux.com>"));
+            assert!(raw.split("\r\n").all(|l| l.len() <= 998), "{}: a line too long for SMTP", mail.subject);
+            assert!(raw.find("text/plain").unwrap() < raw.find("text/html").unwrap(), "the richest part comes last");
+        }
+        let code = sign_in_code_letter("482913").html();
+        assert!(code.contains("class=\"code\"") && code.contains(">482913</p>"), "the code is drawn as a code");
+    }
+
+    #[test]
+    fn the_french_half_is_written_with_its_accents() {
+        for mail in [verify_email_letter("https://a"), reset_password_letter("https://a"), sign_in_code_letter("1"), already_registered_letter("https://a")] {
+            for bad in ["demande,", "deja", " a personne", "connecte au", "Mot de passe oublie ?", "n'etait"] {
+                assert!(!mail.body.contains(bad), "{}: {bad}", mail.subject);
+            }
+        }
+        let raw = reset_password_letter("https://a").render("bonjour@rayelinux.com");
+        assert!(raw.contains("Subject: =?utf-8?B?"), "an accented subject is encoded");
     }
 }

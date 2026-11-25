@@ -646,7 +646,7 @@ fn urlencode(s: &str) -> String {
 }
 
 const CSS: &str = include_str!("../static/account.css");
-const LOGO: &[u8] = include_bytes!("../static/raye-eye.png");
+pub const LOGO: &[u8] = include_bytes!("../static/raye-eye.png");
 
 pub async fn css() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/css; charset=utf-8"), (header::CACHE_CONTROL, "public, max-age=86400")], CSS)
