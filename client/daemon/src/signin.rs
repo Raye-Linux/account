@@ -202,13 +202,21 @@ fn encode(s: &str) -> String {
         .collect()
 }
 
+// The page the browser shows once signing in is done, in the language of
+// the session: Raye's six languages, English for the rest.
+fn done_words(lang: &str) -> (&'static str, &'static str) {
+    match lang.get(..2).unwrap_or("") {
+        "fr" => ("Vous êtes connecté", "Vous pouvez fermer cet onglet et revenir à Raye."),
+        "es" => ("Has iniciado sesión", "Puedes cerrar esta pestaña y volver a Raye."),
+        "de" => ("Sie sind angemeldet", "Sie können diesen Tab schließen und zu Raye zurückkehren."),
+        "pt" => ("Você entrou", "Você pode fechar esta guia e voltar ao Raye."),
+        "it" => ("Accesso eseguito", "Puoi chiudere questa scheda e tornare a Raye."),
+        _ => ("You're signed in", "You can close this tab and go back to Raye."),
+    }
+}
+
 fn done_page() -> String {
-    let fr = std::env::var("LANG").is_ok_and(|l| l.starts_with("fr"));
-    let (title, text) = if fr {
-        ("Vous êtes connecté", "Vous pouvez fermer cet onglet et revenir à Raye.")
-    } else {
-        ("You're signed in", "You can close this tab and go back to Raye.")
-    };
+    let (title, text) = done_words(&std::env::var("LANG").unwrap_or_default());
     format!(
         "<!doctype html><html><head><meta charset=\"utf-8\"><title>{title}</title>\
          <style>body{{background:#0e0a17;color:#f3eaff;font:16px Inter,sans-serif;display:grid;\
@@ -220,6 +228,17 @@ fn done_page() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn done_page_speaks_the_six_languages() {
+        assert_eq!(done_words("es_MX.UTF-8").0, "Has iniciado sesión");
+        assert_eq!(done_words("de_DE.UTF-8").0, "Sie sind angemeldet");
+        assert_eq!(done_words("pt_BR.UTF-8").0, "Você entrou");
+        assert_eq!(done_words("it_IT.UTF-8").0, "Accesso eseguito");
+        assert_eq!(done_words("fr_CA.UTF-8").0, "Vous êtes connecté");
+        assert_eq!(done_words("ja_JP.UTF-8").0, "You're signed in");
+        assert_eq!(done_words("").0, "You're signed in");
+    }
 
     #[test]
     fn callback_needs_matching_state() {
