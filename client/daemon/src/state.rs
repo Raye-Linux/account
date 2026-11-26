@@ -200,7 +200,14 @@ impl State {
     }
 
     pub fn set_category(&mut self, id: &str, on: bool) {
+        let was_off = self.sync_off.iter().any(|c| c == id);
         self.sync_off.retain(|c| c != id);
+        if on && was_off {
+            // the pulls made while it was off moved the revision past what
+            // they skipped: ask the account for everything again (values
+            // already here are left as they are)
+            self.settings_rev = 0;
+        }
         if !on {
             self.sync_off.push(id.to_owned());
         }
