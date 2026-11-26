@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QQmlEngine>
+#include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -28,6 +29,8 @@ class RayeAccount : public QObject
     Q_PROPERTY(QUrl picture READ picture NOTIFY stateChanged)
     Q_PROPERTY(QString deviceName READ deviceName NOTIFY stateChanged)
     Q_PROPERTY(QString profileMode READ profileMode NOTIFY stateChanged)
+    // badge ids from the account (beta-tester, developer...): Raye Insider
+    Q_PROPERTY(QStringList badges READ badges NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap sync READ sync NOTIFY stateChanged)
     Q_PROPERTY(QString lastSync READ lastSync NOTIFY stateChanged)
     // error code of the last background step ("offline", "signed_out", ...)
@@ -57,6 +60,7 @@ public:
     QUrl picture() const;
     QString deviceName() const { return m_state.value(QStringLiteral("deviceName")).toString(); }
     QString profileMode() const { return m_state.value(QStringLiteral("profileMode")).toString(); }
+    QStringList badges() const { return m_state.value(QStringLiteral("badges")).toStringList(); }
     QVariantMap sync() const { return m_state.value(QStringLiteral("sync")).toMap(); }
     QString lastSync() const { return m_state.value(QStringLiteral("lastSync")).toString(); }
     QString error() const { return m_state.value(QStringLiteral("error")).toString(); }
