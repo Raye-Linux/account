@@ -8,6 +8,8 @@ raye-account (1.0~rc3) resolute; urgency=medium
     page.
   * Your account's badges reach Settings, so Raye Insider can open the Beta
     and Dev channels to beta testers and developers.
+  * Account pages in Settings are now available in Spanish, German,
+    Brazilian Portuguese and Italian.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 26 Nov 2026 03:00:00 +0000
 
