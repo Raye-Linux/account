@@ -339,6 +339,27 @@ mod tests {
         assert!(!state.category_on("system"));
     }
 
+    // Measured in VM 130 (two PCs, one account): PC 2 synced while its main
+    // switch was off, its revision moved past PC 1's change, and turning the
+    // switch back on never brought that change.
+    #[test]
+    fn a_switch_turned_back_on_takes_what_changed_while_it_was_off() {
+        let kde = fake(Some("255,0,0"));
+        let local = Local { config: kde.dir.clone(), system_config: vec![], data_dirs: vec![], exec: &kde };
+        let mut state = State::default();
+        state.settings_rev = 1;
+        state.set_category(SETTINGS_SWITCH, false);
+        let page = SettingsPage { rev: 2, items: vec![item("appearance.accentColor", json!("#7b3cff"), 2)] };
+        let mut r = Report::default();
+        take_pulled(&mut state, &local, &page, &mut r);
+        assert!(r.applied.is_empty());
+        state.set_category(SETTINGS_SWITCH, true);
+        // what the next sync asks the server for
+        assert!(state.settings_rev < 2, "the change made while off is asked for again");
+        take_pulled(&mut state, &local, &page, &mut r);
+        assert_eq!(r.applied, vec!["appearance.accentColor"]);
+    }
+
     #[test]
     fn plain_entries_are_pushed_and_follow_their_category() {
         let kde = fake(None);
