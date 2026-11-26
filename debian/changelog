@@ -6,8 +6,6 @@ raye-account (1.0~rc3) resolute; urgency=medium
   * Your Raye account signs you in to Raye Community, and signing in from
     the account site comes back to the chat instead of stopping on the code
     page.
-  * Settings can see the badges the Raye Team gave your account, so Raye
-    Insider opens the Beta and Dev channels to accepted accounts.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 26 Nov 2026 03:00:00 +0000
 
