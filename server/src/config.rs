@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 
 use crate::mail::Mailer;
+use crate::community::CommunityIssuer;
 use crate::otp::SecretKey;
 
 #[derive(Clone, Debug)]
@@ -28,6 +29,9 @@ pub struct Config {
     /// Seals the TOTP secrets. None means two-step verification is refused
     /// rather than run on a key that dies with the process.
     pub totp_key: Option<SecretKey>,
+    /// Signs the tickets that sign a visitor in to Raye Community. None
+    /// means the hand-off page answers 404.
+    pub community: Option<CommunityIssuer>,
 }
 
 /// Plain http only on the loopback, the same rule the desktop client applies
@@ -81,7 +85,9 @@ impl Config {
                 None
             }
         };
+        let community = CommunityIssuer::from_env(var("RAYE_ACCOUNT_COMMUNITY_KEY"), var("RAYE_ACCOUNT_COMMUNITY_URL"))?;
         Ok(Config {
+            community,
             database_url,
             listen,
             trust_proxy: flag("RAYE_ACCOUNT_TRUST_PROXY"),
@@ -109,6 +115,7 @@ impl Config {
             mailer: Mailer::Outbox,
             // Tests and local work get a key; production must set one.
             totp_key: Some(SecretKey::random()),
+            community: None,
         }
     }
 

@@ -223,8 +223,9 @@ pub fn top_bar(lang: Lang, who: Option<&Web>, here: &str) -> String {
 fn security_headers(app: &Shared, res: &mut Response, script: bool) {
     let upgrade = if app.config.https { "; upgrade-insecure-requests" } else { "" };
     let script = if script { "script-src 'self'; connect-src 'self'; " } else { "" };
+    let forms = crate::community::form_targets(app, "'self'");
     let csp = format!(
-        "default-src 'none'; {script}style-src 'self'; img-src 'self'; form-action 'self'; \
+        "default-src 'none'; {script}style-src 'self'; img-src 'self'; form-action {forms}; \
          frame-ancestors 'none'; base-uri 'none'{upgrade}"
     );
     let h = res.headers_mut();

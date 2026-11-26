@@ -1,3 +1,4 @@
+pub mod community;
 pub mod config;
 mod devices;
 mod email;
@@ -181,6 +182,7 @@ pub fn router(state: Shared) -> Router {
         .route("/account/security/passkeys/start", post(web::passkey_register_start))
         .route("/account/security/passkeys/finish", post(web::passkey_register_finish))
         .route("/account/security/passkeys/{id}/remove", post(web::passkey_remove))
+        .route("/account/community/ticket", get(community::ticket))
         .route("/account/devices", get(web::devices))
         .route("/account/devices/{id}/remove", post(web::remove_device))
         .route("/account/privacy", get(web::privacy))
