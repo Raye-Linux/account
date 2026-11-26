@@ -27,7 +27,7 @@ const MAX_SOURCE_SIDE: u32 = 4096;
 
 pub async fn get_me(State(app): State<Shared>, auth: AuthDevice) -> Result<Json<Me>> {
     #[allow(clippy::type_complexity)]
-    let (id, email, verified, totp, email_code, name, etag, created, handle, public): (
+    let (id, email, verified, totp, email_code, name, etag, created, handle, public, role): (
         Uuid,
         String,
         bool,
@@ -38,9 +38,10 @@ pub async fn get_me(State(app): State<Shared>, auth: AuthDevice) -> Result<Json<
         OffsetDateTime,
         Option<String>,
         bool,
+        String,
     ) = sqlx::query_as(
         "SELECT id, email, email_verified, totp_enabled, email_code_signin, display_name, avatar_etag, created_at,
-                handle, profile_public
+                handle, profile_public, role
              FROM accounts WHERE id = $1",
     )
     .bind(auth.account_id)
@@ -59,6 +60,7 @@ pub async fn get_me(State(app): State<Shared>, auth: AuthDevice) -> Result<Json<
         handle,
         profile_public: public,
         badges: crate::profile::badges_of(&app, id).await?,
+        roles: if role == "member" { Vec::new() } else { vec![role] },
     }))
 }
 

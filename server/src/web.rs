@@ -58,6 +58,8 @@ pub struct Web {
     pub email: String,
     pub has_photo: bool,
     pub lang: Lang,
+    /// member, moderator or staff (migration 0008).
+    pub role: String,
 }
 
 impl Web {
@@ -66,7 +68,7 @@ impl Web {
         AuthDevice { account_id: self.account_id, device_id: Uuid::nil() }
     }
 
-    fn csrf_ok(&self, presented: &str) -> bool {
+    pub(crate) fn csrf_ok(&self, presented: &str) -> bool {
         ct_eq(self.csrf.as_bytes(), presented.as_bytes())
     }
 }
@@ -84,22 +86,23 @@ impl FromRequestParts<Shared> for MaybeWeb {
             return Ok(MaybeWeb(None));
         }
         let hash = tokens::hash(token);
-        let row: Option<(Uuid, String, bool, String, String, bool)> = sqlx::query_as(
+        #[allow(clippy::type_complexity)]
+        let row: Option<(Uuid, String, bool, String, String, bool, String)> = sqlx::query_as(
             "SELECT s.account_id, s.csrf, s.auth_at > now() - make_interval(mins => $2), a.display_name, a.email,
-                    a.avatar_png IS NOT NULL
+                    a.avatar_png IS NOT NULL, a.role
              FROM web_sessions s JOIN accounts a ON a.id = s.account_id
-             WHERE s.token_hash = $1 AND s.expires_at > now() AND a.email_verified",
+             WHERE s.token_hash = $1 AND s.expires_at > now() AND a.email_verified AND a.suspended_at IS NULL",
         )
         .bind(&hash)
         .bind(RECENT_MINUTES as i32)
         .fetch_optional(&app.db)
         .await?;
-        let Some((account_id, csrf, recent, name, email, has_photo)) = row else { return Ok(MaybeWeb(None)) };
+        let Some((account_id, csrf, recent, name, email, has_photo, role)) = row else { return Ok(MaybeWeb(None)) };
         sqlx::query("UPDATE web_sessions SET last_seen_at = now() WHERE token_hash = $1 AND last_seen_at < now() - interval '1 minute'")
             .bind(&hash)
             .execute(&app.db)
             .await?;
-        Ok(MaybeWeb(Some(Web { account_id, token_hash: hash, csrf, recent, name, email, has_photo, lang })))
+        Ok(MaybeWeb(Some(Web { account_id, token_hash: hash, csrf, recent, name, email, has_photo, lang, role })))
     }
 }
 
@@ -148,7 +151,7 @@ pub async fn same_origin(
     next.run(req).await
 }
 
-fn tr(lang: Lang, en: &'static str, fr: &'static str) -> &'static str {
+pub(crate) fn tr(lang: Lang, en: &'static str, fr: &'static str) -> &'static str {
     if lang == Lang::Fr {
         fr
     } else {
@@ -159,12 +162,13 @@ fn tr(lang: Lang, en: &'static str, fr: &'static str) -> &'static str {
 // ------------------------------------------------------------------ layout
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Nav {
+pub(crate) enum Nav {
     Overview,
     Info,
     Security,
     Devices,
     Privacy,
+    Admin,
 }
 
 fn initials(name: &str) -> String {
@@ -234,20 +238,22 @@ fn security_headers(app: &Shared, res: &mut Response, script: bool) {
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
 }
 
-fn shell(app: &Shared, w: &Web, nav: Nav, here: &str, title: &str, body: &str) -> Response {
+pub(crate) fn shell(app: &Shared, w: &Web, nav: Nav, here: &str, title: &str, body: &str) -> Response {
     let lang = w.lang;
     let item = |n: Nav, href: &str, label: &str| {
         let cur = if n == nav { " aria-current=\"page\"" } else { "" };
         format!("<a href=\"{href}\"{cur}>{label}</a>")
     };
     let side = format!(
-        "<nav class=\"side\" aria-label=\"{}\">{}{}{}{}{}</nav>",
+        "<nav class=\"side\" aria-label=\"{}\">{}{}{}{}{}{}</nav>",
         tr(lang, "Account", "Compte"),
         item(Nav::Overview, "/account", tr(lang, "Home", "Accueil")),
         item(Nav::Info, "/account/info", tr(lang, "Your info", "Vos informations")),
         item(Nav::Security, "/account/security", tr(lang, "Security", "Sécurité")),
         item(Nav::Devices, "/account/devices", tr(lang, "Devices", "Appareils")),
         item(Nav::Privacy, "/account/privacy", tr(lang, "Privacy", "Confidentialité")),
+        // Only the staff sees the way in; everyone else gets a 404 there.
+        if w.role == "staff" { item(Nav::Admin, "/account/admin", tr(lang, "Admin", "Administration")) } else { String::new() },
     );
     let html = format!(
         "<!doctype html>\n<html lang=\"{l}\"><head><meta charset=\"utf-8\">\
@@ -268,7 +274,7 @@ fn shell(app: &Shared, w: &Web, nav: Nav, here: &str, title: &str, body: &str) -
 }
 
 /// A page with the bar but no side menu: sign-in, a notice.
-fn plain(app: &Shared, lang: Lang, who: Option<&Web>, title: &str, body: &str, status: StatusCode) -> Response {
+pub(crate) fn plain(app: &Shared, lang: Lang, who: Option<&Web>, title: &str, body: &str, status: StatusCode) -> Response {
     let html = format!(
         "<!doctype html>\n<html lang=\"{l}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">\
@@ -289,19 +295,19 @@ fn plain(app: &Shared, lang: Lang, who: Option<&Web>, title: &str, body: &str, s
     res
 }
 
-fn note(text: &str) -> String {
+pub(crate) fn note(text: &str) -> String {
     format!("<p class=\"note\" role=\"status\">{}</p>", escape(text))
 }
 
-fn alert(text: &str) -> String {
+pub(crate) fn alert(text: &str) -> String {
     format!("<p class=\"error\" role=\"alert\">{}</p>", escape(text))
 }
 
-fn to_signin(next: &str) -> Response {
+pub(crate) fn to_signin(next: &str) -> Response {
     Redirect::to(&format!("/signin?next={next}")).into_response()
 }
 
-fn back(path: &str) -> Response {
+pub(crate) fn back(path: &str) -> Response {
     Redirect::to(path).into_response()
 }
 
@@ -608,7 +614,7 @@ pub async fn signout(State(app): State<Shared>, lang: Lang, MaybeWeb(who): Maybe
     res
 }
 
-fn bad_form(app: &Shared, lang: Lang) -> Response {
+pub(crate) fn bad_form(app: &Shared, lang: Lang) -> Response {
     let body = format!(
         "<h1>{}</h1><p class=\"lead\">{}</p><p class=\"switch\"><a href=\"/account\">{}</a></p>",
         tr(lang, "Something's wrong", "Un problème est survenu"),
@@ -680,7 +686,7 @@ fn done_note(l: Lang, d: &Done) -> String {
     note(t)
 }
 
-fn csrf_field(w: &Web) -> String {
+pub(crate) fn csrf_field(w: &Web) -> String {
     format!("<input type=\"hidden\" name=\"csrf\" value=\"{}\">", escape(&w.csrf))
 }
 

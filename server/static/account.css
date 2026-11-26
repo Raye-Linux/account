@@ -267,3 +267,13 @@ input[type="file"] { padding: 6px; }
 ul.badges { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0; }
 .profile ul.badges { justify-content: center; }
 li.badge { padding: 4px 12px; border: 1px solid var(--line, #d0d0d0); border-radius: 999px; font-size: 13px; }
+
+/* Admin panel (staff only) */
+ul.admin-list { list-style: none; margin: 0; padding: 0; }
+ul.admin-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+ul.admin-list li:last-child { border-bottom: 0; }
+ul.admin-list time { color: var(--muted, inherit); font-variant-numeric: tabular-nums; }
+.panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.panel dt { font-weight: 600; }
+.panel dd { margin: 0; overflow-wrap: anywhere; }
+ul.badges li { display: inline-flex; align-items: center; gap: 6px; }

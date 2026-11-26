@@ -249,22 +249,9 @@ pub async fn command(db: &sqlx::PgPool, args: &[String]) -> std::result::Result<
         })
     };
     match verb {
-        "grant" => {
-            sqlx::query("INSERT INTO account_badges (account_id, badge) VALUES ($1, $2) ON CONFLICT DO NOTHING")
-                .bind(id)
-                .bind(badge()?)
-                .execute(db)
-                .await
-                .map_err(|e| e.to_string())?;
-        }
-        "revoke" => {
-            sqlx::query("DELETE FROM account_badges WHERE account_id = $1 AND badge = $2")
-                .bind(id)
-                .bind(badge()?)
-                .execute(db)
-                .await
-                .map_err(|e| e.to_string())?;
-        }
+        // Written to the admin log as done by the server's command line.
+        "grant" => crate::admin::grant(db, None, id, badge()?).await.map_err(|e| format!("{e:?}"))?,
+        "revoke" => crate::admin::revoke(db, None, id, badge()?).await.map_err(|e| format!("{e:?}"))?,
         "list" => {}
         _ => return Err(usage.into()),
     }

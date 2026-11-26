@@ -48,6 +48,10 @@ pub struct Me {
     /// Badge ids given by the Raye Team (og-tester, beta-tester, ...).
     #[serde(default)]
     pub badges: Vec<String>,
+    /// "moderator" or "staff" when the account holds that role; empty for
+    /// a member. Raye Community and the website's staff pages read it.
+    #[serde(default)]
+    pub roles: Vec<String>,
 }
 
 /// What anyone may read about an account whose owner made it public.

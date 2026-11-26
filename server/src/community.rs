@@ -20,7 +20,10 @@
 //!
 //! Ticket: "rc1." + b64url(payload) + "." + b64url(signature), the signature
 //! being over "raye-community-ticket-v1." + b64url(payload). Payload:
-//! {"aud":"raye-community","sub":uuid,"name":str,"state":str,"iat":s,"exp":s,"nonce":str}
+//! {"aud":"raye-community","sub":uuid,"name":str,"state":str,"iat":s,"exp":s,"nonce":str,
+//!  "role":"member"|"moderator"|"staff","badges":[str]}
+//! The role is the account's own (migration 0008): Raye Community takes it
+//! from the ticket at every sign-in, so there is one place that decides it.
 
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderValue};
@@ -71,7 +74,7 @@ impl CommunityIssuer {
         }
     }
 
-    pub fn ticket(&self, account: Uuid, name: &str, state: &str, now: i64) -> String {
+    pub fn ticket(&self, account: Uuid, name: &str, state: &str, now: i64, role: &str, badges: &[String]) -> String {
         let payload = serde_json::json!({
             "aud": AUDIENCE,
             "sub": account,
@@ -80,6 +83,8 @@ impl CommunityIssuer {
             "iat": now,
             "exp": now + TICKET_TTL_SECS,
             "nonce": random_token(),
+            "role": role,
+            "badges": badges,
         });
         let body = URL_SAFE_NO_PAD.encode(payload.to_string());
         let sig = self.key.sign(format!("{SIGNED_PREFIX}{body}").as_bytes());
@@ -120,7 +125,11 @@ pub async fn ticket(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(q)
         // community side, which makes a state the visitor's browser holds.
         None => format!("{}/auth/start", issuer.url),
         Some(state) => {
-            let t = issuer.ticket(w.account_id, &w.name, &state, OffsetDateTime::now_utc().unix_timestamp());
+            let badges = match crate::profile::badges_of(&app, w.account_id).await {
+                Ok(b) => b,
+                Err(e) => return e.into_response(),
+            };
+            let t = issuer.ticket(w.account_id, &w.name, &state, OffsetDateTime::now_utc().unix_timestamp(), &w.role, &badges);
             format!("{}/auth/callback#ticket={t}", issuer.url)
         }
     };
@@ -144,7 +153,7 @@ mod tests {
     fn a_ticket_verifies_with_the_public_key_and_names_the_account() {
         let i = issuer();
         let id = Uuid::new_v4();
-        let t = i.ticket(id, "Ana <b>", "state-0123456789abcdef", 1000);
+        let t = i.ticket(id, "Ana <b>", "state-0123456789abcdef", 1000, "moderator", &["og-tester".into()]);
         let parts: Vec<&str> = t.split('.').collect();
         assert_eq!(parts.len(), 3);
         assert_eq!(parts[0], "rc1");
@@ -155,7 +164,9 @@ mod tests {
         assert_eq!(p["sub"], id.to_string());
         assert_eq!(p["name"], "Ana <b>");
         assert_eq!(p["exp"], 1000 + TICKET_TTL_SECS);
-        assert_ne!(i.ticket(id, "Ana", "state-0123456789abcdef", 1000), i.ticket(id, "Ana", "state-0123456789abcdef", 1000), "nonce");
+        assert_eq!(p["role"], "moderator");
+        assert_eq!(p["badges"], serde_json::json!(["og-tester"]));
+        assert_ne!(i.ticket(id, "Ana", "state-0123456789abcdef", 1000, "member", &[]), i.ticket(id, "Ana", "state-0123456789abcdef", 1000, "member", &[]), "nonce");
     }
 
     #[test]

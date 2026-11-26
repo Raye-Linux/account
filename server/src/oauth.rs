@@ -513,7 +513,7 @@ async fn email_code_stage(app: &Shared, lang: Lang, ip: std::net::IpAddr, f: &Su
 
 pub(crate) async fn sign_in(app: &Shared, email: &str, password: &str) -> Result<Option<Uuid>> {
     let row: Option<(Uuid, String)> =
-        sqlx::query_as("SELECT id, password_hash FROM accounts WHERE email = $1 AND email_verified")
+        sqlx::query_as("SELECT id, password_hash FROM accounts WHERE email = $1 AND email_verified AND suspended_at IS NULL")
             .bind(email)
             .fetch_optional(&app.db)
             .await?;

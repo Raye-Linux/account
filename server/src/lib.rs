@@ -1,3 +1,4 @@
+mod admin;
 pub mod community;
 pub mod config;
 mod devices;
@@ -30,6 +31,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 pub use config::Config;
 
+pub use admin::role_command;
 pub use profile::command as badge_command;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
@@ -183,6 +185,12 @@ pub fn router(state: Shared) -> Router {
         .route("/account/security/passkeys/finish", post(web::passkey_register_finish))
         .route("/account/security/passkeys/{id}/remove", post(web::passkey_remove))
         .route("/account/community/ticket", get(community::ticket))
+        .route("/account/admin", get(admin::home).post(admin::search))
+        .route("/account/admin/log", get(admin::log))
+        .route("/account/admin/u/{id}", get(admin::account))
+        .route("/account/admin/u/{id}/badge", post(admin::badge))
+        .route("/account/admin/u/{id}/role", post(admin::role))
+        .route("/account/admin/u/{id}/suspend", post(admin::suspend))
         .route("/account/devices", get(web::devices))
         .route("/account/devices/{id}/remove", post(web::remove_device))
         .route("/account/privacy", get(web::privacy))

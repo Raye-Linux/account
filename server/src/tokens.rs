@@ -71,7 +71,7 @@ impl FromRequestParts<Shared> for AuthDevice {
         let token = bearer(&parts.headers).ok_or(Error::Unauthorized)?;
         let row: Option<(Uuid, Uuid)> = sqlx::query_as(
             "SELECT t.account_id, t.device_id FROM access_tokens t JOIN accounts a ON a.id = t.account_id \
-             WHERE t.token_hash = $1 AND t.expires_at > now() AND a.email_verified",
+             WHERE t.token_hash = $1 AND t.expires_at > now() AND a.email_verified AND a.suspended_at IS NULL",
         )
         .bind(hash(token))
         .fetch_optional(&state.db)

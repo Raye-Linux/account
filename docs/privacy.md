@@ -390,6 +390,19 @@ account exists. Badges (OG Tester, Beta tester, Translator, Developer...) are
 given by the Raye Team on the server only; no request can give one. Deleting
 the account deletes the name and the badges with it.
 
+## Roles, suspension and the staff log
+
+Every account has a role: member, moderator or staff. Raye Community uses the
+same role, so it is decided in one place. The Raye Team's admin panel (staff
+with a second sign-in step only) can find an account by its public name or by
+its whole address, give or take a badge, make someone a moderator, and suspend
+or restore an account. The panel never shows an address whole. A suspension
+signs the account out everywhere and stops new sign-ins; nothing is deleted.
+Each of these actions is written to `admin_log`: when, which staff account (or
+the server's command line), which account, what, and the reason given for a
+suspension. That log keeps only account ids, never an address, and it stays
+after an account is closed, so a closed account leaves its id there.
+
 ## Your IP address
 
 Not stored. It is used, in memory only, as the key of a rate-limit counter,
