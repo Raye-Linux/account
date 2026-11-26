@@ -95,6 +95,9 @@ pub struct State {
     /// Signed in, but the account hasn't been compared with this PC yet
     /// (offline, or the keyring failed right after the sign-in).
     pub first_sync_pending: bool,
+    /// Badge ids the Raye Team gave the account (beta-tester, developer...):
+    /// Settings opens the Raye Insider channels from them.
+    pub badges: Vec<String>,
 }
 
 impl Default for State {
@@ -119,6 +122,7 @@ impl Default for State {
             choose_pending: false,
             choose_differ: 0,
             first_sync_pending: false,
+            badges: Vec::new(),
         }
     }
 }

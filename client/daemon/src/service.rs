@@ -329,6 +329,7 @@ impl Account {
         self.shared.update(|s| {
             s.email = me.email.clone();
             s.display_name = me.display_name.clone();
+            s.badges = me.badges.clone();
         });
         if let sync::FirstSync::Differs(n) = decision {
             self.shared.update(|s| {
@@ -404,6 +405,7 @@ fn fetch_profile(state: &mut State, client: &mut Client) -> Result<bool, ApiErro
     let me: raye_account_common::api::Me = client.json("GET", "/v1/me", None)?;
     state.email = me.email;
     state.display_name = me.display_name;
+    state.badges = me.badges;
     let etag = me.avatar_etag.unwrap_or_default();
     if etag.is_empty() {
         state.avatar_etag.clear();
@@ -465,6 +467,7 @@ fn public_state(s: &State, busy: bool) -> Value {
         "error": s.last_error,
         "choose": s.signed_in && s.choose_pending,
         "chooseDiffer": s.choose_differ,
+        "badges": if s.signed_in { json!(s.badges) } else { json!([]) },
     })
 }
 
@@ -645,6 +648,7 @@ impl Account {
             with_client(&state, move |c| c.json("PATCH", "/v1/me", Some(&body))).await.map_err(failed)?;
         let mut state = self.shared.snapshot();
         state.display_name = me.display_name;
+        state.badges = me.badges;
         self.apply_profile(&mut state, false).await;
         self.shared.update(|s| *s = state);
         let _ = Account::changed(&emitter).await;
@@ -710,5 +714,14 @@ mod tests {
         s.sign_out();
         assert_eq!(public_state(&s, false)["choose"], json!(false));
         assert!(!s.first_sync_pending, "a new sign-in starts the comparison again");
+    }
+
+    // Raye Insider: Settings opens the Beta and Dev channels from these
+    #[test]
+    fn state_carries_the_account_badges() {
+        let mut s = State { signed_in: true, badges: vec!["beta-tester".into(), "developer".into()], ..State::default() };
+        assert_eq!(public_state(&s, false)["badges"], json!(["beta-tester", "developer"]));
+        s.sign_out();
+        assert_eq!(public_state(&s, false)["badges"], json!([]), "signed out: no badges left behind");
     }
 }

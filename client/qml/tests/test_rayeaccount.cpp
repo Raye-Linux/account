@@ -16,7 +16,8 @@ public:
     QString state = QStringLiteral(
         R"({"signedIn":true,"busy":false,"email":"ana@example.com","displayName":"Ana",)"
         R"("picture":"file:///tmp/p.png","deviceName":"Bureau","profileMode":"both",)"
-        R"("sync":{"personalization":true,"apps":false},"lastSync":"2026-11-02T10:00:00Z","error":""})");
+        R"("sync":{"personalization":true,"apps":false},"lastSync":"2026-11-02T10:00:00Z","error":"",)"
+        R"("badges":["beta-tester"]})");
     QStringList calls;
 
 public Q_SLOTS:
@@ -63,6 +64,8 @@ private Q_SLOTS:
         QCOMPARE(account.displayName(), QStringLiteral("Ana"));
         QCOMPARE(account.sync().value(QStringLiteral("apps")).toBool(), false);
         QCOMPARE(account.picture(), QUrl(QStringLiteral("file:///tmp/p.png")));
+        // Raye Insider reads them to open the Beta and Dev channels
+        QCOMPARE(account.badges(), QStringList{QStringLiteral("beta-tester")});
     }
 
     void followsTheChangedSignal()
