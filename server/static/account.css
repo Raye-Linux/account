@@ -277,3 +277,7 @@ ul.admin-list time { color: var(--muted, inherit); font-variant-numeric: tabular
 .panel dt { font-weight: 600; }
 .panel dd { margin: 0; overflow-wrap: anywhere; }
 ul.badges li { display: inline-flex; align-items: center; gap: 6px; }
+.panel select { width: 100%; min-height: 40px; padding: 9px 12px; margin: 0 0 12px; background: var(--bg-deep); color: var(--text);
+  font: inherit; border: 1px solid var(--line); border-bottom: 2px solid var(--line-strong); border-radius: var(--radius); }
+.panel select:focus { outline: none; border-bottom-color: var(--accent-text); }
+ul.badges li form.inline button { min-height: 32px; padding: 4px 12px; }
