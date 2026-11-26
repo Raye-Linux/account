@@ -35,6 +35,7 @@ ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	cargo test --release --frozen $(CARGO_JOBS) -p raye-account-common -p raye-accountd
 	ctest --test-dir $(QML) --output-on-failure
 	python3 tests/test_sync_table.py
+	python3 -I -B tests/test_po_languages.py
 endif
 
 override_dh_auto_install:
