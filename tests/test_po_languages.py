@@ -109,7 +109,9 @@ def check(fr, lang):
                     problems.append(f"invented {sorted(extra)}: {k[1]!r}")
             if accelerators(source) and not accelerators(text):
                 problems.append(f"lost accelerator: {k[1]!r} -> {text!r}")
-            if text == source and len(re.findall(r"[A-Za-z]{2,}", source.replace("&", ""))) >= 3:
+            # a city is a name, and many read the same in every language
+            proper = k[0] is not None and re.search(r"\bcity\b", k[0])
+            if text == source and not proper and len(re.findall(r"[A-Za-z]{2,}", source.replace("&", ""))) >= 3:
                 problems.append(f"left in English: {source!r}")
     return [f"{path.relative_to(ROOT)}: {p}" for p in problems]
 
