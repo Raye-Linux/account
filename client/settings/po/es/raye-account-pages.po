@@ -1,0 +1,567 @@
+# Spanish for Raye (raye-account-pages).
+msgid ""
+msgstr ""
+"Project-Id-Version: raye-account-pages\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "@info"
+msgid "Can't reach your Raye account"
+msgstr "No se puede acceder a tu cuenta de Raye"
+
+msgctxt "@info"
+msgid "Check your internet connection. Your settings sync when you're back online."
+msgstr "Revisa tu conexión a Internet. Tu configuración se sincroniza cuando vuelvas a tener conexión."
+
+msgctxt "@info"
+msgid "Sign in again"
+msgstr "Inicia sesión de nuevo"
+
+msgctxt "@info"
+msgid "This PC was signed out of your Raye account."
+msgstr "Se cerró la sesión de tu cuenta de Raye en este PC."
+
+msgctxt "@info"
+msgid "Sign-in took too long"
+msgstr "El inicio de sesión tardó demasiado"
+
+msgctxt "@info"
+msgid "Start again when you're ready."
+msgstr "Vuelve a empezar cuando estés listo."
+
+msgctxt "@info"
+msgid "Couldn't keep you signed in"
+msgstr "No se pudo mantener la sesión iniciada"
+
+msgctxt "@info"
+msgid "The wallet that stores passwords on this PC didn't answer."
+msgstr "La cartera que guarda las contraseñas en este PC no respondió."
+
+msgctxt "@info"
+msgid "No web browser found"
+msgstr "No se encontró ningún navegador web"
+
+msgctxt "@info"
+msgid "Install a web browser to sign in."
+msgstr "Instala un navegador web para iniciar sesión."
+
+msgctxt "@info"
+msgid "Raye account isn't installed"
+msgstr "La cuenta de Raye no está instalada"
+
+msgctxt "@info"
+msgid "Install updates, then try again."
+msgstr "Instala las actualizaciones e inténtalo de nuevo."
+
+msgctxt "@info"
+msgid "Couldn't change your picture or name on this PC"
+msgstr "No se pudo cambiar tu imagen ni tu nombre en este PC"
+
+msgctxt "@info"
+msgid "Try again from Your info."
+msgstr "Inténtalo de nuevo desde Tu información."
+
+msgctxt "@info"
+msgid "This picture is too big"
+msgstr "Esta imagen es demasiado grande"
+
+msgctxt "@info"
+msgid "Choose a picture under 2 MB."
+msgstr "Elige una imagen de menos de 2 MB."
+
+msgctxt "@info"
+msgid "Already signing in"
+msgstr "Ya se está iniciando sesión"
+
+msgctxt "@info"
+msgid "Finish in your browser, or cancel and start again."
+msgstr "Termina en el navegador o cancela y vuelve a empezar."
+
+msgctxt "@info"
+msgid "Something went wrong"
+msgstr "Algo salió mal"
+
+msgctxt "@info"
+msgid "Try again in a few minutes."
+msgstr "Inténtalo de nuevo en unos minutos."
+
+msgctxt "@title settings category"
+msgid "Accounts"
+msgstr "Cuentas"
+
+msgctxt "@title settings page"
+msgid "Raye account"
+msgstr "Cuenta de Raye"
+
+msgctxt "@label"
+msgid "Finish in your browser"
+msgstr "Termina en el navegador"
+
+msgctxt "@label"
+msgid "Sign in with a Raye account"
+msgstr "Iniciar sesión con una cuenta de Raye"
+
+msgctxt "@info"
+msgid "This page updates when you're done."
+msgstr "Esta página se actualiza cuando termines."
+
+msgctxt "@info"
+msgid "Your settings and apps on all your PCs. Raye works the same without one."
+msgstr "Tu configuración y tus aplicaciones en todos tus PC. Raye funciona igual sin una cuenta."
+
+msgctxt "@action:button"
+msgid "Create account"
+msgstr "Crear cuenta"
+
+msgctxt "@action:button"
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "@title"
+msgid "With a Raye account"
+msgstr "Con una cuenta de Raye"
+
+msgctxt "@label"
+msgid "Your settings follow you"
+msgstr "Tu configuración te sigue"
+
+msgctxt "@info"
+msgid "Theme, accent color, wallpaper, language and accessibility, on every PC you sign in to."
+msgstr "Tema, color de énfasis, fondo de pantalla, idioma y accesibilidad, en cada PC donde inicies sesión."
+
+msgctxt "@label"
+msgid "Your apps in the Store"
+msgstr "Tus aplicaciones en Store"
+
+msgctxt "@info"
+msgid "See what's installed on your other PCs and get it here in one click."
+msgstr "Mira lo que está instalado en tus otros PC y obtenlo aquí con un clic."
+
+msgctxt "@label"
+msgid "Your devices"
+msgstr "Tus dispositivos"
+
+msgctxt "@info"
+msgid "See your PCs in one list and sign out one you no longer have."
+msgstr "Ve tus PC en una lista y cierra la sesión de uno que ya no tengas."
+
+msgctxt "@label kind of account"
+msgid "Raye account"
+msgstr "Cuenta de Raye"
+
+msgctxt "@title"
+msgid "Your info"
+msgstr "Tu información"
+
+msgctxt "@label"
+msgid "Use my account's picture and name on this PC"
+msgstr "Usar la imagen y el nombre de mi cuenta en este PC"
+
+msgctxt "@info"
+msgid "Shown on the lock screen and in Start. Your sign-in name doesn't change."
+msgstr "Se muestran en la pantalla de bloqueo y en Inicio. Tu nombre de inicio de sesión no cambia."
+
+msgctxt "@item"
+msgid "Picture and name"
+msgstr "Imagen y nombre"
+
+msgctxt "@item"
+msgid "Picture only"
+msgstr "Solo la imagen"
+
+msgctxt "@item"
+msgid "Name only"
+msgstr "Solo el nombre"
+
+msgctxt "@item"
+msgid "Neither"
+msgstr "Ninguno"
+
+msgctxt "@label"
+msgid "Name"
+msgstr "Nombre"
+
+msgctxt "@action:button"
+msgid "Change"
+msgstr "Cambiar"
+
+msgctxt "@label"
+msgid "Picture"
+msgstr "Imagen"
+
+msgctxt "@info"
+msgid "Your other devices get it too"
+msgstr "Tus otros dispositivos también la reciben"
+
+msgctxt "@action:button"
+msgid "Choose a picture"
+msgstr "Elegir una imagen"
+
+msgctxt "@title"
+msgid "Settings and devices"
+msgstr "Configuración y dispositivos"
+
+msgctxt "@title settings page"
+msgid "Raye backup"
+msgstr "Copia de seguridad de Raye"
+
+msgctxt "@info"
+msgid "Choose what syncs and remember your apps"
+msgstr "Elige qué se sincroniza y recuerda tus aplicaciones"
+
+msgctxt "@title settings page"
+msgid "Your devices"
+msgstr "Tus dispositivos"
+
+msgctxt "@info"
+msgid "The PCs signed in to your account"
+msgstr "Los PC con sesión iniciada en tu cuenta"
+
+msgctxt "@title"
+msgid "Sign-in"
+msgstr "Inicio de sesión"
+
+msgctxt "@label"
+msgid "Sign out on this PC"
+msgstr "Cerrar sesión en este PC"
+
+msgctxt "@info"
+msgid "Your settings stay on this PC and stop syncing."
+msgstr "Tu configuración se queda en este PC y deja de sincronizarse."
+
+msgctxt "@action:button"
+msgid "Sign out"
+msgstr "Cerrar sesión"
+
+msgctxt "@title:window"
+msgid "Change your name"
+msgstr "Cambiar tu nombre"
+
+msgctxt "@action:button"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "@title:window"
+msgid "Sign out of your Raye account?"
+msgstr "¿Cerrar sesión en tu cuenta de Raye?"
+
+msgctxt "@info"
+msgid "Your settings stay on this PC and stop syncing. You can keep the picture and name your account gave this PC, or put back the ones it had before."
+msgstr "Tu configuración se queda en este PC y deja de sincronizarse. Puedes conservar la imagen y el nombre que tu cuenta dio a este PC, o volver a poner los que tenía antes."
+
+msgctxt "@action:button"
+msgid "Put them back and sign out"
+msgstr "Restaurarlos y cerrar sesión"
+
+msgctxt "@title:window"
+msgid "Choose a picture"
+msgstr "Elegir una imagen"
+
+msgctxt "@item file type"
+msgid "Pictures (*.jpg *.jpeg *.png *.webp)"
+msgstr "Imágenes (*.jpg *.jpeg *.png *.webp)"
+
+msgctxt "@info"
+msgid "Not synced yet"
+msgstr "Aún no sincronizado"
+
+msgctxt "@info %1 is a time"
+msgid "Last synced today at %1"
+msgstr "Última sincronización hoy a las %1"
+
+msgctxt "@info %1 is a date, %2 a time"
+msgid "Last synced %1 at %2"
+msgstr "Última sincronización el %1 a las %2"
+
+msgctxt "@label"
+msgid "Syncing…"
+msgstr "Sincronizando…"
+
+msgctxt "@action:button"
+msgid "Sync now"
+msgstr "Sincronizar ahora"
+
+msgctxt "@title"
+msgid "Remember my preferences"
+msgstr "Recordar mis preferencias"
+
+msgctxt "@label"
+msgid "Personalization"
+msgstr "Personalización"
+
+msgctxt "@info"
+msgid "Theme, colors, accent color and wallpaper"
+msgstr "Tema, colores, color de énfasis y fondo de pantalla"
+
+msgctxt "@label"
+msgid "Taskbar"
+msgstr "Barra de tareas"
+
+msgctxt "@info"
+msgid "Pinned apps, size and alignment of the taskbar"
+msgstr "Aplicaciones ancladas, tamaño y alineación de la barra de tareas"
+
+msgctxt "@label"
+msgid "Language preferences"
+msgstr "Preferencias de idioma"
+
+msgctxt "@info"
+msgid "Display language, formats and keyboard layouts"
+msgstr "Idioma para mostrar, formatos y distribuciones de teclado"
+
+msgctxt "@label"
+msgid "Accessibility"
+msgstr "Accesibilidad"
+
+msgctxt "@info"
+msgid "Text size, cursor, keyboard and mouse keys, magnifier, color filters"
+msgstr "Tamaño del texto, cursor, teclas de teclado y mouse, lupa, filtros de color"
+
+msgctxt "@label"
+msgid "Other settings"
+msgstr "Otras opciones"
+
+msgctxt "@info"
+msgid "Sound, notifications, power, privacy, default apps, multitasking and more"
+msgstr "Sonido, notificaciones, energía, privacidad, aplicaciones predeterminadas, multitarea y más"
+
+msgctxt "@label"
+msgid "Passwords and Wi-Fi networks"
+msgstr "Contraseñas y redes Wi-Fi"
+
+msgctxt "@info"
+msgid "Coming later. They will be encrypted on this PC so only your devices can read them."
+msgstr "Próximamente. Se cifrarán en este PC para que solo tus dispositivos puedan leerlas."
+
+msgctxt "@title"
+msgid "Apps"
+msgstr "Aplicaciones"
+
+msgctxt "@label"
+msgid "Remember my apps"
+msgstr "Recordar mis aplicaciones"
+
+msgctxt "@info"
+msgid "Lists the apps on this PC in your Store library, so you can install them on your other PCs."
+msgstr "Muestra las aplicaciones de este PC en tu biblioteca de Store para que puedas instalarlas en tus otros PC."
+
+msgctxt "@info last seen"
+msgid "Last seen %1 minute ago"
+msgid_plural "Last seen %1 minutes ago"
+msgstr[0] "Visto hace %1 minuto"
+msgstr[1] "Visto hace %1 minutos"
+
+msgctxt "@info last seen"
+msgid "Last seen %1 hour ago"
+msgid_plural "Last seen %1 hours ago"
+msgstr[0] "Visto hace %1 hora"
+msgstr[1] "Visto hace %1 horas"
+
+msgctxt "@info"
+msgid "%1 app"
+msgid_plural "%1 apps"
+msgstr[0] "%1 aplicación"
+msgstr[1] "%1 aplicaciones"
+
+msgctxt "@info last seen"
+msgid "Active now"
+msgstr "Activo ahora"
+
+msgctxt "@info %1 is a date"
+msgid "Last seen %1"
+msgstr "Visto el %1"
+
+msgctxt "@info %1 is a version"
+msgid "Raye %1"
+msgstr "Raye %1"
+
+msgctxt "@label %1 is the PC's name"
+msgid "%1 (this PC)"
+msgstr "%1 (este PC)"
+
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "Quitar"
+
+msgctxt "@info"
+msgid "No devices"
+msgstr "No hay dispositivos"
+
+msgctxt "@info"
+msgid "Sign in on a PC and it shows up here."
+msgstr "Inicia sesión en un PC y aparecerá aquí."
+
+msgctxt "@info"
+msgid "A PC you remove is signed out the next time it goes online. Its settings stay on it."
+msgstr "Un PC que quitas cierra la sesión la próxima vez que se conecte. Su configuración se queda en él."
+
+msgctxt "@title:window"
+msgid "Sign out this PC?"
+msgstr "¿Cerrar sesión en este PC?"
+
+msgctxt "@title:window %1 is a PC's name"
+msgid "Remove %1?"
+msgstr "¿Quitar %1?"
+
+msgctxt "@info"
+msgid "This PC stops syncing with your Raye account. Its settings stay here."
+msgstr "Este PC deja de sincronizarse con tu cuenta de Raye. Su configuración se queda aquí."
+
+msgctxt "@info"
+msgid "It's signed out of your Raye account and stops syncing."
+msgstr "Se cierra la sesión de tu cuenta de Raye y deja de sincronizarse."
+
+msgctxt "@label"
+msgid "Syncing your settings"
+msgstr "Sincronizando tu configuración"
+
+msgctxt "@info"
+msgid "Sign in or create your account on the page that just opened. New account? Open the link in the email we send, then sign in on that same page."
+msgstr "Inicia sesión o crea tu cuenta en la página que se acaba de abrir. ¿Cuenta nueva? Abre el vínculo del correo que te enviamos y luego inicia sesión en esa misma página."
+
+msgctxt "@info"
+msgid "Your settings and picture are going to your Raye account. This takes a few seconds."
+msgstr "Tu configuración y tu imagen se están enviando a tu cuenta de Raye. Esto tarda unos segundos."
+
+msgctxt "@label"
+msgid "Which settings do you want to keep?"
+msgstr "¿Qué configuración quieres conservar?"
+
+msgctxt "@title:window"
+msgid "Which settings do you want to keep?"
+msgstr "¿Qué configuración quieres conservar?"
+
+msgctxt "@info"
+msgid "Your Raye account already has settings, and %1 is different on this PC."
+msgid_plural "Your Raye account already has settings, and %1 are different on this PC."
+msgstr[0] "Tu cuenta de Raye ya tiene configuración, y %1 es distinta en este PC."
+msgstr[1] "Tu cuenta de Raye ya tiene configuración, y %1 son distintas en este PC."
+
+msgctxt "@info"
+msgid "Your Raye account already has settings from another PC, and %1 of them is different here. Keep this PC's and they go to your account, or use your account's and this PC changes to match. Your picture goes with the choice."
+msgid_plural "Your Raye account already has settings from another PC, and %1 of them are different here. Keep this PC's and they go to your account, or use your account's and this PC changes to match. Your picture goes with the choice."
+msgstr[0] "Tu cuenta de Raye ya tiene configuración de otro PC, y %1 opción es distinta aquí. Conserva la de este PC y se envía a tu cuenta, o usa la de tu cuenta y este PC cambia para coincidir. Tu imagen sigue la elección."
+msgstr[1] "Tu cuenta de Raye ya tiene configuración de otro PC, y %1 opciones son distintas aquí. Conserva las de este PC y se envían a tu cuenta, o usa las de tu cuenta y este PC cambia para coincidir. Tu imagen sigue la elección."
+
+msgctxt "@action:button"
+msgid "Keep this PC's"
+msgstr "Conservar las de este PC"
+
+msgctxt "@action:button"
+msgid "Use the account's"
+msgstr "Usar las de la cuenta"
+
+msgctxt "@action:button"
+msgid "Use my account's"
+msgstr "Usar las de mi cuenta"
+
+msgctxt "@action:button"
+msgid "Decide later"
+msgstr "Decidir más tarde"
+
+msgctxt "@info"
+msgid "Your Raye account is connected"
+msgstr "Tu cuenta de Raye está conectada"
+
+msgctxt "@info"
+msgid "Your settings and picture now stay the same on every PC you sign in to."
+msgstr "Tu configuración y tu imagen ahora son las mismas en cada PC donde inicias sesión."
+
+msgctxt "@label"
+msgid "Sign in with a Raye account instead"
+msgstr "Iniciar sesión con una cuenta de Raye"
+
+msgctxt "@info"
+msgid "Your settings and picture on every PC you use. This account and your files stay as they are."
+msgstr "Tu configuración y tu imagen en cada PC que uses. Esta cuenta y tus archivos se quedan como están."
+
+msgctxt "@label"
+msgid "Raye account"
+msgstr "Cuenta de Raye"
+
+msgctxt "@action:button"
+msgid "Manage your account"
+msgstr "Administrar tu cuenta"
+
+msgctxt "@action:button opens account.rayelinux.com"
+msgid "Manage your account"
+msgstr "Administrar tu cuenta"
+
+msgctxt "@info %1 is a date and time"
+msgid "Last synced %1"
+msgstr "Última sincronización: %1"
+
+msgctxt "@label"
+msgid "Stop using this account on this PC"
+msgstr "Dejar de usar esta cuenta en este PC"
+
+msgctxt "@info"
+msgid "Sign in with this PC's account only. Your settings and files stay here."
+msgstr "Inicia sesión solo con la cuenta de este PC. Tu configuración y tus archivos se quedan aquí."
+
+msgctxt "@info"
+msgid "Theme, wallpaper, taskbar, language, accessibility and the rest of Settings, on every PC you sign in to."
+msgstr "Tema, fondo de pantalla, barra de tareas, idioma, accesibilidad y el resto de Configuración, en cada PC donde inicies sesión."
+
+msgctxt "@label %1 is Sudo user or Standard user"
+msgid "Raye account · %1"
+msgstr "Cuenta de Raye · %1"
+
+msgctxt "@label %1 is Sudo user or Standard user"
+msgid "Local account · %1"
+msgstr "Cuenta local · %1"
+
+msgctxt "@info"
+msgid "Signed in. Your settings and picture sync across your PCs."
+msgstr "Sesión iniciada. Tu configuración y tu imagen se sincronizan entre tus PC."
+
+msgid "Sign in to keep your settings and picture the same on every PC. Not needed to use Raye."
+msgstr "Inicia sesión para mantener la misma configuración e imagen en cada PC. No es necesario para usar Raye."
+
+msgctxt "@action:button opens Accounts > Your info"
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+msgctxt "@title"
+msgid "Starting phone linking…"
+msgstr "Iniciando la vinculación del teléfono…"
+
+msgctxt "@info"
+msgid "This takes a few seconds."
+msgstr "Esto tarda unos segundos."
+
+msgctxt "@title"
+msgid "Phone linking didn't start"
+msgstr "La vinculación del teléfono no se inició"
+
+msgctxt "@info"
+msgid "Restart your PC, then open this page again."
+msgstr "Reinicia el PC y vuelve a abrir esta página."
+
+msgctxt "@title"
+msgid "Phone linking isn't installed"
+msgstr "La vinculación del teléfono no está instalada"
+
+msgctxt "@info"
+msgid "Install updates to get it back."
+msgstr "Instala las actualizaciones para recuperarla."
+
+msgctxt "@info"
+msgid "Your other PCs get it too"
+msgstr "Tus otros PC también la reciben"
+
+msgctxt "@label"
+msgid "Sync my settings"
+msgstr "Sincronizar mi configuración"
+
+msgctxt "@info"
+msgid "Your Raye settings follow you to every PC signed in to this account. Passwords and Wi-Fi networks never leave this PC."
+msgstr "Tu configuración de Raye te sigue a cada PC con sesión iniciada en esta cuenta. Las contraseñas y las redes Wi-Fi nunca salen de este PC."
+
