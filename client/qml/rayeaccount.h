@@ -78,6 +78,8 @@ public:
     static QVariantMap parseState(const QString &json);
 
     Q_INVOKABLE void refresh();
+    // asks the account server for new badges (Raye Insider); quiet if it fails
+    Q_INVOKABLE void refreshBadges();
     Q_INVOKABLE void signIn(bool createAccount = false);
     Q_INVOKABLE void cancelSignIn();
     Q_INVOKABLE void signOut(bool restoreProfile);

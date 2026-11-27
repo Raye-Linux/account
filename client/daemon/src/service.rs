@@ -22,6 +22,7 @@ use raye_account_common::api::{Me, SettingsPage};
 pub const NAME: &str = "org.raye.Account1";
 pub const PATH: &str = "/org/raye/Account1";
 const IDLE: Duration = Duration::from_secs(20);
+const PROFILE_EVERY: Duration = Duration::from_secs(10);
 const PICTURE_MAX: u64 = 2 * 1024 * 1024;
 
 pub struct Shared {
@@ -34,6 +35,8 @@ pub struct Shared {
     last_use: Mutex<Instant>,
     sync_lock: tokio::sync::Mutex<()>,
     system: tokio::sync::OnceCell<Option<Connection>>,
+    /// When RefreshProfile last asked the server: pages call it often.
+    last_profile: Mutex<Option<Instant>>,
 }
 
 impl Shared {
@@ -47,6 +50,7 @@ impl Shared {
             last_use: Mutex::new(Instant::now()),
             sync_lock: tokio::sync::Mutex::new(()),
             system: tokio::sync::OnceCell::new(),
+            last_profile: Mutex::new(None),
         })
     }
 
@@ -578,6 +582,40 @@ impl Account {
         Ok(json!({"applied": r.applied, "pushed": r.pushed, "superseded": r.superseded,
                   "failed": r.failed.iter().map(|(k, _)| k).collect::<Vec<_>>()})
             .to_string())
+    }
+
+    /// Asks the server for the account's badges and name, without syncing
+    /// settings: Raye Insider calls it when it opens and while it stays open,
+    /// so a badge the Raye Team just gave unlocks Beta or Dev at once.
+    /// Changed fires only when something changed; at most one request every
+    /// PROFILE_EVERY.
+    async fn refresh_profile(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<()> {
+        self.shared.touch();
+        let state = self.shared.snapshot();
+        if !state.signed_in || state.choose_pending || state.first_sync_pending {
+            return Ok(());
+        }
+        {
+            let mut last = self.shared.last_profile.lock().unwrap();
+            if last.is_some_and(|t| t.elapsed() < PROFILE_EVERY) {
+                return Ok(());
+            }
+            *last = Some(Instant::now());
+        }
+        let me: raye_account_common::api::Me =
+            with_client(&state, |c| c.json("GET", "/v1/me", None)).await.map_err(failed)?;
+        let mut changed = false;
+        self.shared.update(|s| {
+            if s.signed_in && (s.badges != me.badges || s.email != me.email) {
+                s.badges = me.badges;
+                s.email = me.email;
+                changed = true;
+            }
+        });
+        if changed {
+            let _ = Account::changed(&emitter).await;
+        }
+        Ok(())
     }
 
     async fn devices(&self) -> fdo::Result<String> {

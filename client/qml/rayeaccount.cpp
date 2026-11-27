@@ -70,7 +70,9 @@ void RayeAccount::call(const QString &method, const QVariantList &args, Done don
             const QString code = reply.errorName() == QLatin1String("org.freedesktop.DBus.Error.ServiceUnknown")
                 ? QStringLiteral("no_service")
                 : reply.errorMessage();
-            Q_EMIT actionFailed(method, code);
+            // RefreshProfile runs in the background: offline is not an error to show
+            if (method != QLatin1String("RefreshProfile"))
+                Q_EMIT actionFailed(method, code);
             if (done)
                 done(QString());
             return;
@@ -98,6 +100,12 @@ void RayeAccount::refresh()
         m_loaded = true;
         Q_EMIT stateChanged();
     });
+}
+
+void RayeAccount::refreshBadges()
+{
+    // the answer comes back through Changed, which calls refresh()
+    call(QStringLiteral("RefreshProfile"), {});
 }
 
 QUrl RayeAccount::manageUrl() const

@@ -1,3 +1,11 @@
+raye-account (1.0.1) resolute; urgency=high
+
+  * A badge from the Raye Team reaches your PC right away: Raye Insider
+    asks your account for new badges when it opens and while it stays open,
+    so Beta or Dev unlock without waiting for a sync.
+
+ -- techoraye <190692880+techoraye@users.noreply.github.com>  Fri, 27 Nov 2026 01:36:43 +0000
+
 raye-account (1.0~rc3) resolute; urgency=medium
 
   * Settings sync has one switch for all your settings, and each category
