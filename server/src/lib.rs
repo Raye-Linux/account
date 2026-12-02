@@ -5,6 +5,7 @@ mod devices;
 mod email;
 mod emailcode;
 mod error;
+pub mod invite;
 pub mod mail;
 mod me;
 mod oauth;
@@ -155,6 +156,7 @@ pub fn router(state: Shared) -> Router {
         // person who was written to ever sees it.
         .route("/verify-email", get(email::verify_page).post(email::verify_submit))
         .route("/reset-password", get(email::reset_page).post(email::reset_submit))
+        .route("/invite", get(invite::page).post(invite::submit))
         .route("/", get(web::home))
         .route("/lang/{code}", get(web::set_lang))
         .route("/signin", get(web::signin_page).post(web::signin_submit))

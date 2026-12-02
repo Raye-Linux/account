@@ -572,7 +572,7 @@ pub async fn signin_submit(
 }
 
 /// A new session for `account_id`; the one this browser had goes.
-async fn finish(app: &Shared, account_id: Uuid, old: Option<Web>, next: &str) -> Response {
+pub(crate) async fn finish(app: &Shared, account_id: Uuid, old: Option<Web>, next: &str) -> Response {
     if let Some(o) = old {
         let _ = sqlx::query("DELETE FROM web_sessions WHERE token_hash = $1").bind(&o.token_hash).execute(&app.db).await;
     }

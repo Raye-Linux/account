@@ -387,6 +387,31 @@ pub fn reset_started_letter() -> Mail {
 
 /// Sent instead of a confirmation when the address already has an account,
 /// so the sign-up page can say the same thing in both cases.
+pub fn invite_letter(link: &str, invited_by: &str) -> Mail {
+    Mail {
+        to: String::new(),
+        action: Some(("Create my Raye account", "Créer mon compte Raye")),
+        subject: "You are invited to the Raye Team - Invitation dans l'équipe Raye".into(),
+        body: format!(
+            "Hello,\n\n\
+             {invited_by} invited you to create your Raye account, the one you use\n\
+             with the Raye Team. Open this link, choose a name and a password, and\n\
+             you are signed in right away:\n\n\
+             {link}\n\n\
+             The link works once and stops working in 7 days. If you did not\n\
+             expect this, ignore this message: nothing is created.\n\n\
+             --\n\n\
+             Bonjour,\n\n\
+             {invited_by} vous invite à créer votre compte Raye, celui qui sert dans\n\
+             l'équipe Raye. Ouvrez ce lien, choisissez un nom et un mot de passe,\n\
+             et vous êtes connecté tout de suite :\n\n\
+             {link}\n\n\
+             Le lien fonctionne une seule fois et expire dans 7 jours. Si vous ne\n\
+             l'attendiez pas, ignorez ce message : rien n'est créé.\n"
+        ),
+    }
+}
+
 pub fn already_registered_letter(reset_link: &str) -> Mail {
     Mail {
         to: String::new(),
@@ -528,7 +553,7 @@ mod tests {
 
     #[test]
     fn the_french_half_is_written_with_its_accents() {
-        for mail in [verify_email_letter("https://a"), reset_password_letter("https://a"), sign_in_code_letter("1"), already_registered_letter("https://a")] {
+        for mail in [verify_email_letter("https://a"), reset_password_letter("https://a"), sign_in_code_letter("1"), already_registered_letter("https://a"), invite_letter("https://a", "techoraye")] {
             for bad in ["demande,", "deja", " a personne", "connecte au", "Mot de passe oublie ?", "n'etait"] {
                 assert!(!mail.body.contains(bad), "{}: {bad}", mail.subject);
             }

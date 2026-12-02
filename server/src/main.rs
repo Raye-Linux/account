@@ -34,6 +34,19 @@ async fn main() {
     // `raye-account-server badge grant|revoke|list <email> [badge]`: the
     // Raye Team gives badges from here, never through a request.
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // `raye-account-server invite <email> <invited-by>`: the Raye Team's
+    // invitation letter (needs the mailer, so the whole state).
+    if args.first().map(String::as_str) == Some("invite") {
+        let state = AppState::new(db, config);
+        match raye_account_server::invite::command(&state, &args[1..]).await {
+            Ok(line) => println!("{line}"),
+            Err(e) => {
+                eprintln!("raye-account-server: {e}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
     let command = match args.first().map(String::as_str) {
         Some("badge") => Some(badge_command(&db, &args[1..]).await),
         // `raye-account-server role set <email> <role>` / `role list`.
