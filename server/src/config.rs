@@ -32,6 +32,8 @@ pub struct Config {
     /// Signs the tickets that sign a visitor in to Raye Community. None
     /// means the hand-off page answers 404.
     pub community: Option<CommunityIssuer>,
+    /// the Raye Team panel of rayelinux.com, signed in like Raye Community
+    pub staff: Option<CommunityIssuer>,
 }
 
 /// Plain http only on the loopback, the same rule the desktop client applies
@@ -86,8 +88,10 @@ impl Config {
             }
         };
         let community = CommunityIssuer::from_env(var("RAYE_ACCOUNT_COMMUNITY_KEY"), var("RAYE_ACCOUNT_COMMUNITY_URL"))?;
+        let staff = CommunityIssuer::staff_from_env(var("RAYE_ACCOUNT_STAFF_KEY"), var("RAYE_ACCOUNT_STAFF_URL"))?;
         Ok(Config {
             community,
+            staff,
             database_url,
             listen,
             trust_proxy: flag("RAYE_ACCOUNT_TRUST_PROXY"),
@@ -116,6 +120,7 @@ impl Config {
             // Tests and local work get a key; production must set one.
             totp_key: Some(SecretKey::random()),
             community: None,
+            staff: None,
         }
     }
 

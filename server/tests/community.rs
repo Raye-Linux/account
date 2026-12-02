@@ -62,7 +62,7 @@ async fn the_ticket_page_is_off_until_configured() {
 async fn a_signed_in_visitor_is_sent_back_with_a_ticket_for_their_account() {
     let key = SigningKey::from_bytes(&[9u8; 32]);
     let k2 = key.clone();
-    let Some(app) = app_with(move |c| c.community = Some(CommunityIssuer { key: k2, url: COMMUNITY.into() })).await else { return };
+    let Some(app) = app_with(move |c| c.community = Some(CommunityIssuer::community(k2, COMMUNITY.into()))).await else { return };
 
     // Signed out: to the sign-in page, which comes back here.
     let (s, h) = get(&app, "/account/community/ticket?state=state-0123456789abcdef", "").await;
@@ -108,7 +108,7 @@ async fn sign_in_pages_let_the_form_end_on_the_community_site() {
     plain.db.drop_db().await;
 
     let key = SigningKey::from_bytes(&[9u8; 32]);
-    let Some(app) = app_with(move |c| c.community = Some(CommunityIssuer { key, url: COMMUNITY.into() })).await else { return };
+    let Some(app) = app_with(move |c| c.community = Some(CommunityIssuer::community(key, COMMUNITY.into()))).await else { return };
     let (_, h) = get(&app, "/signin?next=/account/community/ticket", "").await;
     assert_eq!(form_action(&csp_of(&h)), format!("form-action 'self' {COMMUNITY}"));
 

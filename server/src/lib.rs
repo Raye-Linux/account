@@ -185,6 +185,7 @@ pub fn router(state: Shared) -> Router {
         .route("/account/security/passkeys/finish", post(web::passkey_register_finish))
         .route("/account/security/passkeys/{id}/remove", post(web::passkey_remove))
         .route("/account/community/ticket", get(community::ticket))
+        .route("/account/staff/ticket", get(community::staff_ticket))
         .route("/account/admin", get(admin::home).post(admin::search))
         .route("/account/admin/log", get(admin::log))
         .route("/account/admin/u/{id}", get(admin::account))

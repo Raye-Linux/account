@@ -43,11 +43,21 @@ pub const AUDIENCE: &str = "raye-community";
 pub const SIGNED_PREFIX: &str = "raye-community-ticket-v1.";
 pub const TICKET_TTL_SECS: i64 = 120;
 
+/// The Raye Team panel of rayelinux.com signs in the same way, with its own
+/// key and audience: a Community ticket never opens the panel.
+pub const STAFF_AUDIENCE: &str = "raye-staff";
+pub const STAFF_SIGNED_PREFIX: &str = "raye-staff-ticket-v1.";
+
 #[derive(Clone)]
 pub struct CommunityIssuer {
     pub key: SigningKey,
     /// The community site, https (or loopback), without a trailing slash.
     pub url: String,
+    pub aud: &'static str,
+    pub prefix: &'static str,
+    /// where the visitor goes: `<url><start>` to begin, `<url><callback>#ticket=` at the end
+    pub start: &'static str,
+    pub callback: &'static str,
 }
 
 impl std::fmt::Debug for CommunityIssuer {
@@ -57,26 +67,42 @@ impl std::fmt::Debug for CommunityIssuer {
 }
 
 impl CommunityIssuer {
+    /// The Raye Community issuer from a key already read.
+    pub fn community(key: SigningKey, url: String) -> CommunityIssuer {
+        CommunityIssuer { key, url, aud: AUDIENCE, prefix: SIGNED_PREFIX, start: "/auth/start", callback: "/auth/callback" }
+    }
+
     pub fn from_env(key: Option<String>, url: Option<String>) -> Result<Option<CommunityIssuer>, String> {
+        Self::read(key, url, "RAYE_ACCOUNT_COMMUNITY", AUDIENCE, SIGNED_PREFIX, "/auth/start", "/auth/callback")
+    }
+
+    /// RAYE_ACCOUNT_STAFF_KEY / RAYE_ACCOUNT_STAFF_URL: the Raye Team panel.
+    pub fn staff_from_env(key: Option<String>, url: Option<String>) -> Result<Option<CommunityIssuer>, String> {
+        Self::read(key, url, "RAYE_ACCOUNT_STAFF", STAFF_AUDIENCE, STAFF_SIGNED_PREFIX,
+                   "/api/staff/auth/start", "/api/staff/auth/callback")
+    }
+
+    fn read(key: Option<String>, url: Option<String>, var: &str, aud: &'static str, prefix: &'static str,
+            start: &'static str, callback: &'static str) -> Result<Option<CommunityIssuer>, String> {
         match (key, url) {
             (None, None) => Ok(None),
             (Some(k), Some(u)) => {
-                let bytes = URL_SAFE_NO_PAD.decode(k.trim()).map_err(|_| "RAYE_ACCOUNT_COMMUNITY_KEY: not base64url")?;
+                let bytes = URL_SAFE_NO_PAD.decode(k.trim()).map_err(|_| format!("{var}_KEY: not base64url"))?;
                 let seed: [u8; 32] =
-                    bytes.try_into().map_err(|_| "RAYE_ACCOUNT_COMMUNITY_KEY: want 32 bytes as base64url")?;
+                    bytes.try_into().map_err(|_| format!("{var}_KEY: want 32 bytes as base64url"))?;
                 let url = u.trim_end_matches('/').to_owned();
                 if !crate::config::base_url_ok(&url) {
-                    return Err(format!("RAYE_ACCOUNT_COMMUNITY_URL: {url} is not https (or loopback)"));
+                    return Err(format!("{var}_URL: {url} is not https (or loopback)"));
                 }
-                Ok(Some(CommunityIssuer { key: SigningKey::from_bytes(&seed), url }))
+                Ok(Some(CommunityIssuer { key: SigningKey::from_bytes(&seed), url, aud, prefix, start, callback }))
             }
-            _ => Err("RAYE_ACCOUNT_COMMUNITY_KEY and RAYE_ACCOUNT_COMMUNITY_URL go together".into()),
+            _ => Err(format!("{var}_KEY and {var}_URL go together")),
         }
     }
 
     pub fn ticket(&self, account: Uuid, name: &str, state: &str, now: i64, role: &str, badges: &[String]) -> String {
         let payload = serde_json::json!({
-            "aud": AUDIENCE,
+            "aud": self.aud,
             "sub": account,
             "name": name,
             "state": state,
@@ -87,7 +113,7 @@ impl CommunityIssuer {
             "badges": badges,
         });
         let body = URL_SAFE_NO_PAD.encode(payload.to_string());
-        let sig = self.key.sign(format!("{SIGNED_PREFIX}{body}").as_bytes());
+        let sig = self.key.sign(format!("{}{body}", self.prefix).as_bytes());
         format!("rc1.{body}.{}", URL_SAFE_NO_PAD.encode(sig.to_bytes()))
     }
 }
@@ -97,10 +123,12 @@ impl CommunityIssuer {
 /// redirects that follow a form, and the sign-in form that started from
 /// the community ends there.
 pub fn form_targets(app: &Shared, base: &str) -> String {
-    match app.config.community.as_ref() {
-        Some(c) => format!("{base} {}", c.url),
-        None => base.to_owned(),
+    let mut out = base.to_owned();
+    for c in [app.config.community.as_ref(), app.config.staff.as_ref()].into_iter().flatten() {
+        out.push(' ');
+        out.push_str(&c.url);
     }
+    out
 }
 
 fn state_ok(s: &str) -> bool {
@@ -113,24 +141,36 @@ pub struct TicketQuery {
 }
 
 /// `GET /account/community/ticket?state=...`
-pub async fn ticket(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(q): Query<TicketQuery>) -> Response {
-    let Some(issuer) = app.config.community.as_ref() else {
+pub async fn ticket(State(app): State<Shared>, who: MaybeWeb, q: Query<TicketQuery>) -> Response {
+    let issuer = app.config.community.clone();
+    hand_off(app, issuer, "/account/community/ticket", who, q).await
+}
+
+/// `GET /account/staff/ticket?state=...`: the Raye Team panel of rayelinux.com
+pub async fn staff_ticket(State(app): State<Shared>, who: MaybeWeb, q: Query<TicketQuery>) -> Response {
+    let issuer = app.config.staff.clone();
+    hand_off(app, issuer, "/account/staff/ticket", who, q).await
+}
+
+async fn hand_off(app: Shared, issuer: Option<CommunityIssuer>, here: &str, MaybeWeb(who): MaybeWeb,
+                  Query(q): Query<TicketQuery>) -> Response {
+    let Some(issuer) = issuer.as_ref() else {
         return axum::http::StatusCode::NOT_FOUND.into_response();
     };
     let Some(w) = who else {
-        return Redirect::to("/signin?next=/account/community/ticket").into_response();
+        return Redirect::to(&format!("/signin?next={here}")).into_response();
     };
     let to = match q.state.filter(|s| state_ok(s)) {
         // Back from the sign-in page, or a hand-made link: start over on the
         // community side, which makes a state the visitor's browser holds.
-        None => format!("{}/auth/start", issuer.url),
+        None => format!("{}{}", issuer.url, issuer.start),
         Some(state) => {
             let badges = match crate::profile::badges_of(&app, w.account_id).await {
                 Ok(b) => b,
                 Err(e) => return e.into_response(),
             };
             let t = issuer.ticket(w.account_id, &w.name, &state, OffsetDateTime::now_utc().unix_timestamp(), &w.role, &badges);
-            format!("{}/auth/callback#ticket={t}", issuer.url)
+            format!("{}{}#ticket={t}", issuer.url, issuer.callback)
         }
     };
     let mut res = Redirect::to(&to).into_response();
@@ -146,7 +186,9 @@ mod tests {
     use ed25519_dalek::{Signature, Verifier};
 
     fn issuer() -> CommunityIssuer {
-        CommunityIssuer { key: SigningKey::from_bytes(&[7u8; 32]), url: "https://community.rayelinux.com".into() }
+        CommunityIssuer::from_env(Some(URL_SAFE_NO_PAD.encode([7u8; 32])), Some("https://community.rayelinux.com".into()))
+            .unwrap()
+            .unwrap()
     }
 
     #[test]
@@ -167,6 +209,21 @@ mod tests {
         assert_eq!(p["role"], "moderator");
         assert_eq!(p["badges"], serde_json::json!(["og-tester"]));
         assert_ne!(i.ticket(id, "Ana", "state-0123456789abcdef", 1000, "member", &[]), i.ticket(id, "Ana", "state-0123456789abcdef", 1000, "member", &[]), "nonce");
+    }
+
+    #[test]
+    fn a_staff_ticket_has_its_own_audience_and_prefix() {
+        let i = CommunityIssuer::staff_from_env(Some(URL_SAFE_NO_PAD.encode([9u8; 32])), Some("https://www.rayelinux.com".into()))
+            .unwrap()
+            .unwrap();
+        let t = i.ticket(Uuid::new_v4(), "Ana", "state-0123456789abcdef", 1000, "staff", &[]);
+        let parts: Vec<&str> = t.split('.').collect();
+        let sig = Signature::from_slice(&URL_SAFE_NO_PAD.decode(parts[2]).unwrap()).unwrap();
+        i.key.verifying_key().verify(format!("{STAFF_SIGNED_PREFIX}{}", parts[1]).as_bytes(), &sig).unwrap();
+        assert!(i.key.verifying_key().verify(format!("{SIGNED_PREFIX}{}", parts[1]).as_bytes(), &sig).is_err());
+        let p: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
+        assert_eq!(p["aud"], STAFF_AUDIENCE);
+        assert_eq!(i.callback, "/api/staff/auth/callback");
     }
 
     #[test]
