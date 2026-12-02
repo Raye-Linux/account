@@ -248,7 +248,7 @@ pub fn escape(s: &str) -> String {
 }
 
 fn page(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCode) -> Response {
-    page_with(app, lang, title, body, status, false)
+    page_with(app, lang, title, body, status, false, true)
 }
 
 /// A plain page with no script, for the public profile pages.
@@ -256,9 +256,7 @@ pub fn page_status(app: &Shared, lang: Lang, title: &str, body: &str, status: St
     page(app, lang, title, body, status)
 }
 
-/// `script` only for the reset page, where a passkey can stand in for the
-/// link: the sign-in pages for the desktop run nothing.
-fn page_with(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCode, script: bool) -> Response {
+fn page_with(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCode, script: bool, loopback: bool) -> Response {
     let html = format!(
         "<!doctype html>\n<html lang=\"{lang}\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
@@ -279,7 +277,7 @@ fn page_with(app: &Shared, lang: Lang, title: &str, body: &str, status: StatusCo
     // the redirect that follows the form too.
     let js = if script { "script-src 'self'; connect-src 'self'; " } else { "" };
     // Only the desktop sign-in posts to the loopback callback.
-    let forms = crate::community::form_targets(app, if script { "'self'" } else { "'self' http://127.0.0.1:*" });
+    let forms = crate::community::form_targets(app, if loopback { "'self' http://127.0.0.1:*" } else { "'self'" });
     let csp = format!(
         "default-src 'none'; {js}style-src 'self'; img-src 'self'; \
          form-action {forms}; \
@@ -544,7 +542,7 @@ pub fn reset_ask(app: &Shared, lang: Lang, error: Option<Msg>, status: StatusCod
         if lang == Lang::Fr { "Utiliser une clé d'accès" } else { "Use a passkey" },
         w.footer
     );
-    page_with(app, lang, w.reset_title, &body, status, true)
+    page_with(app, lang, w.reset_title, &body, status, true, false)
 }
 
 /// `GET /reset-password?token=…`: choose the new password.
@@ -659,27 +657,52 @@ fn stage_fields(s: &Stage) -> String {
     )
 }
 
+pub(crate) fn email_resend(app: &Shared, lang: Lang, account: uuid::Uuid) -> (String, String) {
+    use crate::ratelimit::EmailCodeWait::{Cooldown, Daily};
+
+    let (resend, cooldown) = match lang {
+        Lang::En => ("Send a new code", "New code available in {seconds} s"),
+        Lang::Fr => ("Envoyer un nouveau code", "Nouveau code possible dans {seconds} s"),
+    };
+    let (seconds, label, alert) = match app.limits.email_code_wait(account, false) {
+        Some(Cooldown(seconds)) => (seconds, cooldown.replace("{seconds}", &seconds.to_string()), String::new()),
+        Some(Daily(seconds)) => {
+            let minutes = seconds.div_ceil(60);
+            let message = match lang {
+                Lang::En => format!("Too many codes sent. Try again in {minutes} min."),
+                Lang::Fr => format!("Trop de codes envoyés, réessayez dans {minutes} min."),
+            };
+            (seconds, resend.to_owned(), format!("<p class=\"error\" role=\"alert\" data-resend-limit>{message}</p>"))
+        }
+        None => (0, resend.to_owned(), String::new()),
+    };
+    let button = format!(
+        "<button type=\"submit\" class=\"link\" data-resend-wait=\"{seconds}\" data-resend-label=\"{resend}\" \
+         data-resend-cooldown=\"{cooldown}\">{label}</button>"
+    );
+    (button, alert)
+}
+
 /// The code sent by email, asked after the password.
-pub fn email_code_form(app: &Shared, lang: Lang, stage: &Stage, note: Option<Msg>, status: StatusCode) -> Response {
-    let (title, lead, label, submit, resend) = match lang {
+pub fn email_code_form(app: &Shared, lang: Lang, account: uuid::Uuid, stage: &Stage, note: Option<Msg>, status: StatusCode) -> Response {
+    let (title, lead, label, submit) = match lang {
         Lang::En => (
             "Check your email",
             "We sent a 6-digit code to the address of your Raye account. Enter it to finish signing in.",
             "Code",
             "Sign in",
-            "Send a new code",
         ),
         Lang::Fr => (
             "Consultez vos e-mails",
             "Un code à 6 chiffres a été envoyé à l'adresse de votre compte Raye. Entrez-le pour terminer la connexion.",
             "Code",
             "Se connecter",
-            "Envoyer un nouveau code",
         ),
     };
     let fields = stage_fields(stage);
+    let (resend, limit) = email_resend(app, lang, account);
     let body = format!(
-        "<h1>{title}</h1><p class=\"lead\">{lead}</p>{note}\
+        "<h1>{title}</h1><p class=\"lead\">{lead}</p>{note}{limit}\
          <form method=\"post\" action=\"/oauth/authorize\">\
          <input type=\"hidden\" name=\"action\" value=\"emailcode\">{fields}\
          <label for=\"code\">{label}</label>\
@@ -688,12 +711,12 @@ pub fn email_code_form(app: &Shared, lang: Lang, stage: &Stage, note: Option<Msg
          <button type=\"submit\">{submit}</button></form>\
          <form method=\"post\" action=\"/oauth/authorize\" class=\"inline\">\
          <input type=\"hidden\" name=\"action\" value=\"emailcode-resend\">{fields}\
-         <button type=\"submit\" class=\"link\">{resend}</button></form>\
+         {resend}</form>\
          <p class=\"footer\">{footer}</p>",
         note = note.map(|m| error_line(lang, m)).unwrap_or_default(),
         footer = words(lang).footer,
     );
-    page(app, lang, title, &body, status)
+    page_with(app, lang, title, &body, status, true, true)
 }
 
 fn error_line(lang: Lang, m: Msg) -> String {

@@ -42,13 +42,9 @@ pub async fn is_on(app: &Shared, account_id: Uuid) -> Result<bool> {
     Ok(on)
 }
 
-/// Makes a new code and mails it. `false` when the account asked too often:
-/// the old code, if any, stays good.
+/// Makes a new code and mails it if the account can request one.
 pub async fn send(app: &Shared, account_id: Uuid) -> Result<bool> {
-    let key = account_id.to_string();
-    if !app.limits.take("email-code-send", &key, ratelimit::EMAIL_CODE_SEND)
-        || !app.limits.take("email-code-day", &key, ratelimit::EMAIL_CODE_DAY)
-    {
+    if app.limits.email_code_wait(account_id, true).is_some() {
         return Ok(false);
     }
     let (email,): (String,) = sqlx::query_as("SELECT email FROM accounts WHERE id = $1")
@@ -70,8 +66,9 @@ pub async fn send(app: &Shared, account_id: Uuid) -> Result<bool> {
     .await?;
     if written.rows_affected() == 1 {
         app.post(&email, mail::sign_in_code_letter(&code));
+        return Ok(true);
     }
-    Ok(true)
+    Ok(false)
 }
 
 /// Spends the code if it is the right one. A wrong one counts against it.

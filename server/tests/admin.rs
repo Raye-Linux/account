@@ -203,6 +203,7 @@ async fn badges_roles_and_suspension_are_logged_and_hold_everywhere() {
 
     // Restored: it signs in again.
     post(&app, &format!("{page}/suspend"), &lead, &[("csrf", &token), ("action", "restore")]).await;
+    advance_email_cooldown().await;
     let again = web_sign_in(&app, "ana@example.org").await;
     assert_eq!(get(&app, "/account", &again).await.0, StatusCode::OK);
 

@@ -43,6 +43,7 @@ async fn codes_are_single_use_and_need_the_verifier() {
     // The failed try used the code up.
     assert_eq!(exchange(&app, &code, &v, "x").await.0, StatusCode::BAD_REQUEST);
 
+    advance_email_cooldown().await;
     let v = pkce::new_verifier();
     let code = browser_code(&app, "signin", "b@example.com", "a long enough password", &pkce::challenge(&v)).await.unwrap();
     assert_eq!(exchange(&app, &code, &v, "x").await.0, StatusCode::OK);

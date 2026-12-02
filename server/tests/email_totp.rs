@@ -124,6 +124,7 @@ async fn a_reset_link_changes_the_password_once_and_signs_every_pc_out() {
     let Some(app) = app().await else { return };
     let a = sign_up(&app, "reset@example.com", "Bureau").await;
     let b = sign_in(&app, "reset@example.com", "Portable").await;
+    advance_email_cooldown().await;
     let token = reset_token(&app, "reset@example.com", &a.tokens.access_token).await;
 
     let (s, _, page) = app

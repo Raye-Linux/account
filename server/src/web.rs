@@ -435,10 +435,9 @@ fn step_form(app: &Shared, lang: Lang, kind: &str, account: &Uuid, ts: i64, next
         escape(&mac)
     );
     let resend = if kind == "email" {
+        let (button, limit) = crate::pages::email_resend(app, lang, *account);
         format!(
-            "<form method=\"post\" action=\"/signin\" class=\"inline\"><input type=\"hidden\" name=\"action\" value=\"emailcode-resend\">{hidden}\
-             <button type=\"submit\" class=\"link\">{}</button></form>",
-            tr(lang, "Send a new code", "Envoyer un nouveau code")
+            "{limit}<form method=\"post\" action=\"/signin\" class=\"inline\"><input type=\"hidden\" name=\"action\" value=\"emailcode-resend\">{hidden}{button}</form>"
         )
     } else {
         String::new()
@@ -523,7 +522,7 @@ pub async fn signin_submit(
             Ok(true) => {
                 return match crate::emailcode::send(&app, id).await {
                     Ok(true) => step_form(&app, lang, "email", &id, ts, &next, None, StatusCode::OK),
-                    Ok(false) => step_form(&app, lang, "email", &id, ts, &next, Some(too_many), StatusCode::TOO_MANY_REQUESTS),
+                    Ok(false) => step_form(&app, lang, "email", &id, ts, &next, None, StatusCode::TOO_MANY_REQUESTS),
                     Err(e) => e.into_response(),
                 }
             }
@@ -544,7 +543,7 @@ pub async fn signin_submit(
     if f.action == "emailcode-resend" {
         return match crate::emailcode::send(&app, id).await {
             Ok(true) => step_form(&app, lang, kind, &id, f.ts, &next, None, StatusCode::OK),
-            Ok(false) => step_form(&app, lang, kind, &id, f.ts, &next, Some(too_many), StatusCode::TOO_MANY_REQUESTS),
+            Ok(false) => step_form(&app, lang, kind, &id, f.ts, &next, None, StatusCode::TOO_MANY_REQUESTS),
             Err(e) => e.into_response(),
         };
     }

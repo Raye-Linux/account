@@ -301,15 +301,27 @@ pub fn token_of(link: &str) -> String {
     link.split("token=").nth(1).expect("a token in the link").to_owned()
 }
 
-/// Sign-up, confirmation link, then the first sign-in on this PC.
-pub async fn sign_up(app: &App, email: &str, device: &str) -> Device {
+pub async fn confirm_account(app: &App, email: &str) {
     let (s, page) = sign_up_form(app, email, PASSWORD).await;
     assert_eq!(s, StatusCode::OK, "{page}");
     let address = email.trim().to_lowercase();
     let token = token_of(&link_in_last_letter(app, &address));
     let (s, _, page) = app.form("/verify-email", &[("token", &token)]).await;
     assert_eq!(s, StatusCode::OK, "{page}");
-    sign_in(app, &address, device).await
+}
+
+/// Sign-up, confirmation link, then the first sign-in on this PC.
+pub async fn sign_up(app: &App, email: &str, device: &str) -> Device {
+    confirm_account(app, email).await;
+    let device = sign_in(app, &email.trim().to_lowercase(), device).await;
+    advance_email_cooldown().await;
+    device
+}
+
+pub async fn advance_email_cooldown() {
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(60)).await;
+    tokio::time::resume();
 }
 
 pub async fn sign_in(app: &App, email: &str, device: &str) -> Device {

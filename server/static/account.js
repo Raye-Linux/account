@@ -1,6 +1,27 @@
-// Passkeys on the account website. Everything else on these pages works
-// without this file.
+// Passkeys and the email code resend countdown.
 "use strict";
+
+(function () {
+  const button = document.querySelector("[data-resend-wait]");
+  if (!button) return;
+  const wait = Number(button.dataset.resendWait);
+  if (wait <= 0) return;
+
+  const until = performance.now() + wait * 1000;
+  const limit = document.querySelector("[data-resend-limit]");
+  function tick() {
+    const seconds = Math.max(0, Math.ceil((until - performance.now()) / 1000));
+    button.disabled = seconds > 0;
+    if (!seconds) {
+      button.textContent = button.dataset.resendLabel;
+      if (limit) limit.hidden = true;
+    } else if (!limit) {
+      button.textContent = button.dataset.resendCooldown.replace("{seconds}", String(seconds));
+    }
+    if (seconds) setTimeout(tick, limit ? seconds * 1000 : 1000);
+  }
+  tick();
+}());
 
 (function () {
   if (!window.PublicKeyCredential || !navigator.credentials) return;

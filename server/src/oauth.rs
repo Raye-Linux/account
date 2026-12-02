@@ -355,9 +355,9 @@ pub async fn authorize_submit(
                                 mac: &stage,
                             };
                             return if sent {
-                                pages::email_code_form(&app, lang, &stage, None, StatusCode::OK)
+                                pages::email_code_form(&app, lang, id, &stage, None, StatusCode::OK)
                             } else {
-                                pages::email_code_form(&app, lang, &stage, Some(Msg::TooMany), StatusCode::TOO_MANY_REQUESTS)
+                                pages::email_code_form(&app, lang, id, &stage, None, StatusCode::TOO_MANY_REQUESTS)
                             };
                         }
                         Ok(false) => id,
@@ -478,19 +478,19 @@ async fn email_code_stage(app: &Shared, lang: Lang, ip: std::net::IpAddr, f: &Su
     }
     if f.action == "emailcode-resend" {
         return match crate::emailcode::send(app, account_id).await {
-            Ok(true) => pages::email_code_form(app, lang, &stage, Some(Msg::CodeResent), StatusCode::OK),
-            Ok(false) => pages::email_code_form(app, lang, &stage, Some(Msg::TooMany), StatusCode::TOO_MANY_REQUESTS),
+            Ok(true) => pages::email_code_form(app, lang, account_id, &stage, Some(Msg::CodeResent), StatusCode::OK),
+            Ok(false) => pages::email_code_form(app, lang, account_id, &stage, None, StatusCode::TOO_MANY_REQUESTS),
             Err(e) => e.into_response(),
         };
     }
     if !app.limits.take("email-code-try", &id, ratelimit::TOTP_ACCOUNT)
         || !app.limits.take("email-code-ip", &ip.to_string(), ratelimit::SIGN_IN_IP)
     {
-        return pages::email_code_form(app, lang, &stage, Some(Msg::TooMany), StatusCode::TOO_MANY_REQUESTS);
+        return pages::email_code_form(app, lang, account_id, &stage, Some(Msg::TooMany), StatusCode::TOO_MANY_REQUESTS);
     }
     match crate::emailcode::check(app, account_id, &f.code).await {
         Ok(true) => {}
-        Ok(false) => return pages::email_code_form(app, lang, &stage, Some(Msg::BadEmailCode), StatusCode::UNAUTHORIZED),
+        Ok(false) => return pages::email_code_form(app, lang, account_id, &stage, Some(Msg::BadEmailCode), StatusCode::UNAUTHORIZED),
         Err(e) => return e.into_response(),
     }
     let flow = Flow {
