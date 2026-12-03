@@ -48,6 +48,8 @@ async fn serve() -> ExitCode {
     };
     match conn {
         Ok(_conn) => {
+            let startup = shared.clone();
+            tokio::spawn(async move { startup.refresh_device_version().await });
             shared.exit_when_idle().await;
             ExitCode::SUCCESS
         }

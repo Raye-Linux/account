@@ -72,6 +72,7 @@ pub struct State {
     pub email: String,
     pub display_name: String,
     pub device_name: String,
+    pub last_raye_version: String,
     pub signed_in: bool,
     /// Categories turned off by the user ("Raye backup" switches). Absent means on.
     pub sync_off: Vec<String>,
@@ -107,6 +108,7 @@ impl Default for State {
             email: String::new(),
             display_name: String::new(),
             device_name: String::new(),
+            last_raye_version: String::new(),
             signed_in: false,
             sync_off: Vec::new(),
             apps_sync: true,
@@ -187,6 +189,10 @@ impl State {
         std::fs::rename(tmp, State::path())
     }
 
+    pub fn should_send_raye_version(&self, version: &str) -> bool {
+        self.signed_in && self.last_raye_version != version
+    }
+
     pub fn avatar_applied_etag(&self) -> &str {
         &self.avatar_applied
     }
@@ -257,6 +263,18 @@ pub fn preview_enabled() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sends_only_changed_raye_versions() {
+        assert!(!State::default().should_send_raye_version("1.0.10"));
+        let mut state: State = serde_json::from_str(r#"{"signed_in":true}"#).unwrap();
+        assert!(state.should_send_raye_version("1.0.10"));
+        state.last_raye_version = "1.0.10".into();
+        let saved = serde_json::to_string(&state).unwrap();
+        let state: State = serde_json::from_str(&saved).unwrap();
+        assert!(!state.should_send_raye_version("1.0.10"));
+        assert!(state.should_send_raye_version("1.0.11"));
+    }
 
     #[test]
     fn modes() {

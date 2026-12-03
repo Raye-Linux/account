@@ -78,6 +78,23 @@ impl Shared {
         self.system.get_or_init(|| async { Connection::system().await.ok() }).await.as_ref()
     }
 
+    pub async fn refresh_device_version(&self) {
+        let _guard = self.sync_lock.lock().await;
+        let state = self.snapshot();
+        if !state.signed_in {
+            return;
+        }
+        let version = crate::device::version();
+        if !state.should_send_raye_version(&version) {
+            return;
+        }
+        let body = json!({"raye_version": version});
+        match with_client(&state, move |c| c.no_content("PATCH", "/v1/devices/current", Some(&body))).await {
+            Ok(()) => self.update(|s| s.last_raye_version = version),
+            Err(e) => eprintln!("raye-accountd: device version not sent: {e}"),
+        }
+    }
+
     /// Exits once nobody has called for IDLE and no sign-in is waiting on the browser.
     pub async fn exit_when_idle(self: Arc<Self>) {
         loop {
@@ -173,6 +190,7 @@ impl Account {
     /// Every sync goes through here: the first one after a sign-in looks
     /// at the account before anything is taken from it.
     async fn sync_all(&self) -> Result<sync::Report, String> {
+        self.shared.refresh_device_version().await;
         if self.shared.snapshot().first_sync_pending {
             return self.first_sync().await;
         }
@@ -277,6 +295,7 @@ impl Account {
         open_browser(&url)?;
         let device = crate::device::current();
         let device_name = device.name.clone();
+        let raye_version = device.raye_version.clone();
         let server_b = server.clone();
         let secrets = tokio::task::spawn_blocking(move || {
             let code = pending.wait_for_code()?;
@@ -290,15 +309,19 @@ impl Account {
             SignInError::Api(a) => code(&a).to_owned(),
             SignInError::Io(_) => "offline".to_owned(),
         })?;
-        keyring::store(&server, &secrets).await.map_err(|_| "keyring".to_owned())?;
-        self.shared.update(|s| {
-            let keep = (s.sync_off.clone(), s.apps_sync, s.profile_mode, s.server.clone());
-            *s = State::default();
-            (s.sync_off, s.apps_sync, s.profile_mode, s.server) = keep;
-            s.signed_in = true;
-            s.first_sync_pending = true;
-            s.device_name = device_name;
-        });
+        {
+            let _guard = self.shared.sync_lock.lock().await;
+            keyring::store(&server, &secrets).await.map_err(|_| "keyring".to_owned())?;
+            self.shared.update(|s| {
+                let keep = (s.sync_off.clone(), s.apps_sync, s.profile_mode, s.server.clone());
+                *s = State::default();
+                (s.sync_off, s.apps_sync, s.profile_mode, s.server) = keep;
+                s.signed_in = true;
+                s.first_sync_pending = true;
+                s.device_name = device_name;
+                s.last_raye_version = raye_version;
+            });
+        }
         systemctl(&["enable", "--now", "raye-account-watch.path", "raye-account-sync.timer"]);
         self.shared.set_stage("syncing");
         let _ = Account::changed(emitter).await;
@@ -527,6 +550,7 @@ impl Account {
     /// account gets back the name and picture it had before.
     async fn sign_out(&self, restore_profile: bool, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<()> {
         self.shared.touch();
+        let _guard = self.shared.sync_lock.lock().await;
         let state = self.shared.snapshot();
         if state.signed_in {
             // Best effort: offline, the device still leaves this PC and the
@@ -620,6 +644,7 @@ impl Account {
 
     async fn devices(&self) -> fdo::Result<String> {
         self.shared.touch();
+        self.shared.refresh_device_version().await;
         let state = self.shared.snapshot();
         let list: Value = with_client(&state, |c| c.json("GET", "/v1/devices", None)).await.map_err(failed)?;
         Ok(list.to_string())
@@ -628,6 +653,7 @@ impl Account {
     async fn remove_device(&self, id: String, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<()> {
         self.shared.touch();
         let id = uuid::Uuid::parse_str(&id).map_err(|_| fdo::Error::InvalidArgs("id".into()))?;
+        let _guard = self.shared.sync_lock.lock().await;
         let state = self.shared.snapshot();
         let this = keyring::load(&state.server).await.ok().flatten().map(|s| s.device_id);
         with_client(&state, move |c| c.no_content("DELETE", &format!("/v1/devices/{id}"), None))
