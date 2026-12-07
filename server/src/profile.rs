@@ -35,6 +35,7 @@ pub const BADGES: &[(&str, &str, &str)] = &[
     ("translator", "Translator", "Traducteur"),
     ("developer", "Developer", "Développeur"),
     ("moderator", "Moderator", "Modérateur"),
+    ("admin", "Admin", "Admin"),
     ("designer", "Designer", "Designer"),
     ("raye-team", "Raye Team", "Équipe Raye"),
 ];
