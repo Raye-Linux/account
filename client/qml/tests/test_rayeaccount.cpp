@@ -26,6 +26,11 @@ public Q_SLOTS:
     void SetSync(const QString &category, bool on) { calls << QStringLiteral("SetSync %1 %2").arg(category).arg(on); }
     void SetProfileMode(const QString &mode) { calls << QStringLiteral("SetProfileMode ") + mode; }
     void KeepSettings(const QString &from) { calls << QStringLiteral("KeepSettings ") + from; }
+    QString CommunityTicket(const QString &state)
+    {
+        calls << QStringLiteral("CommunityTicket ") + state;
+        return QStringLiteral("rc1.payload.sig");
+    }
 
 Q_SIGNALS:
     void Changed();
@@ -136,6 +141,16 @@ private Q_SLOTS:
         account.loadDevices();
         QTRY_COMPARE(account.devices().size(), 1);
         QVERIFY(!account.devicesLoading());
+    }
+
+    void requestsCommunityTicket()
+    {
+        RayeAccount account;
+        QSignalSpy spy(&account, &RayeAccount::communityTicketReady);
+        account.requestCommunityTicket(QStringLiteral("state-0123456789abcdef"));
+        QVERIFY(spy.wait(2000));
+        QCOMPARE(spy.first().at(0).toString(), QStringLiteral("rc1.payload.sig"));
+        QVERIFY(m_fake.calls.contains(QStringLiteral("CommunityTicket state-0123456789abcdef")));
     }
 
 private:
