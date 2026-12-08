@@ -1,0 +1,571 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: raye-account-pages\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgctxt "@info"
+msgid "Can't reach your Raye account"
+msgstr "Не вдається зв'язатися з обліковим записом Raye"
+
+msgctxt "@info"
+msgid "Check your internet connection. Your settings sync when you're back online."
+msgstr "Перевірте підключення до інтернету. Ваші налаштування синхронізуються, щойно ви знову будете в мережі."
+
+msgctxt "@info"
+msgid "Sign in again"
+msgstr "Увійдіть знову"
+
+msgctxt "@info"
+msgid "This PC was signed out of your Raye account."
+msgstr "На цьому ПК виконано вихід із вашого облікового запису Raye."
+
+msgctxt "@info"
+msgid "Sign-in took too long"
+msgstr "Вхід тривав надто довго"
+
+msgctxt "@info"
+msgid "Start again when you're ready."
+msgstr "Почніть знову, коли будете готові."
+
+msgctxt "@info"
+msgid "Couldn't keep you signed in"
+msgstr "Не вдалося зберегти вхід"
+
+msgctxt "@info"
+msgid "The wallet that stores passwords on this PC didn't answer."
+msgstr "Сховище, яке зберігає паролі на цьому ПК, не відповіло."
+
+msgctxt "@info"
+msgid "No web browser found"
+msgstr "Веббраузер не знайдено"
+
+msgctxt "@info"
+msgid "Install a web browser to sign in."
+msgstr "Встановіть веббраузер, щоб увійти."
+
+msgctxt "@info"
+msgid "Raye account isn't installed"
+msgstr "Компонент облікового запису Raye не встановлено"
+
+msgctxt "@info"
+msgid "Install updates, then try again."
+msgstr "Встановіть оновлення й спробуйте ще раз."
+
+msgctxt "@info"
+msgid "Couldn't change your picture or name on this PC"
+msgstr "Не вдалося змінити ваше зображення або ім'я на цьому ПК"
+
+msgctxt "@info"
+msgid "Try again from Your info."
+msgstr "Спробуйте ще раз у розділі «Ваші дані»."
+
+msgctxt "@info"
+msgid "This picture is too big"
+msgstr "Це зображення завелике"
+
+msgctxt "@info"
+msgid "Choose a picture under 2 MB."
+msgstr "Оберіть зображення розміром до 2 МБ."
+
+msgctxt "@info"
+msgid "Already signing in"
+msgstr "Вхід уже виконується"
+
+msgctxt "@info"
+msgid "Finish in your browser, or cancel and start again."
+msgstr "Завершіть вхід у браузері або скасуйте й почніть знову."
+
+msgctxt "@info"
+msgid "Something went wrong"
+msgstr "Щось пішло не так"
+
+msgctxt "@info"
+msgid "Try again in a few minutes."
+msgstr "Спробуйте ще раз за кілька хвилин."
+
+msgctxt "@title settings category"
+msgid "Accounts"
+msgstr "Облікові записи"
+
+msgctxt "@title settings page"
+msgid "Raye account"
+msgstr "Обліковий запис Raye"
+
+msgctxt "@label"
+msgid "Finish in your browser"
+msgstr "Завершіть вхід у браузері"
+
+msgctxt "@label"
+msgid "Sign in with a Raye account"
+msgstr "Увійти з обліковим записом Raye"
+
+msgctxt "@info"
+msgid "This page updates when you're done."
+msgstr "Ця сторінка оновиться, коли ви завершите."
+
+msgctxt "@info"
+msgid "Your settings and apps on all your PCs. Raye works the same without one."
+msgstr "Ваші налаштування та програми на всіх ваших ПК. Raye працює так само й без нього."
+
+msgctxt "@action:button"
+msgid "Create account"
+msgstr "Створити обліковий запис"
+
+msgctxt "@action:button"
+msgid "Sign in"
+msgstr "Увійти"
+
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Скасувати"
+
+msgctxt "@title"
+msgid "With a Raye account"
+msgstr "З обліковим записом Raye"
+
+msgctxt "@label"
+msgid "Your settings follow you"
+msgstr "Ваші налаштування слідують за вами"
+
+msgctxt "@info"
+msgid "Theme, accent color, wallpaper, language and accessibility, on every PC you sign in to."
+msgstr "Тема, колір акценту, шпалери, мова та спеціальні можливості — на кожному ПК, на якому ви входите."
+
+msgctxt "@label"
+msgid "Your apps in the Store"
+msgstr "Ваші програми в Крамниці"
+
+msgctxt "@info"
+msgid "See what's installed on your other PCs and get it here in one click."
+msgstr "Дивіться, що встановлено на інших ваших ПК, і встановлюйте тут в один клік."
+
+msgctxt "@label"
+msgid "Your devices"
+msgstr "Ваші пристрої"
+
+msgctxt "@info"
+msgid "See your PCs in one list and sign out one you no longer have."
+msgstr "Переглядайте свої ПК в одному списку та виходьте на тому, якого у вас більше немає."
+
+msgctxt "@label kind of account"
+msgid "Raye account"
+msgstr "Обліковий запис Raye"
+
+msgctxt "@title"
+msgid "Your info"
+msgstr "Ваші дані"
+
+msgctxt "@label"
+msgid "Use my account's picture and name on this PC"
+msgstr "Використовувати зображення та ім'я мого облікового запису на цьому ПК"
+
+msgctxt "@info"
+msgid "Shown on the lock screen and in Start. Your sign-in name doesn't change."
+msgstr "Показується на екрані блокування та в меню «Пуск». Ваше ім'я для входу не зміниться."
+
+msgctxt "@item"
+msgid "Picture and name"
+msgstr "Зображення та ім'я"
+
+msgctxt "@item"
+msgid "Picture only"
+msgstr "Лише зображення"
+
+msgctxt "@item"
+msgid "Name only"
+msgstr "Лише ім'я"
+
+msgctxt "@item"
+msgid "Neither"
+msgstr "Нічого"
+
+msgctxt "@label"
+msgid "Name"
+msgstr "Ім'я"
+
+msgctxt "@action:button"
+msgid "Change"
+msgstr "Змінити"
+
+msgctxt "@label"
+msgid "Picture"
+msgstr "Зображення"
+
+msgctxt "@info"
+msgid "Your other devices get it too"
+msgstr "Інші ваші пристрої також отримають його"
+
+msgctxt "@action:button"
+msgid "Choose a picture"
+msgstr "Обрати зображення"
+
+msgctxt "@title"
+msgid "Settings and devices"
+msgstr "Налаштування та пристрої"
+
+msgctxt "@title settings page"
+msgid "Raye backup"
+msgstr "Резервне копіювання Raye"
+
+msgctxt "@info"
+msgid "Choose what syncs and remember your apps"
+msgstr "Оберіть, що синхронізувати, і запам'ятовуйте свої програми"
+
+msgctxt "@title settings page"
+msgid "Your devices"
+msgstr "Ваші пристрої"
+
+msgctxt "@info"
+msgid "The PCs signed in to your account"
+msgstr "ПК, на яких виконано вхід у ваш обліковий запис"
+
+msgctxt "@title"
+msgid "Sign-in"
+msgstr "Вхід"
+
+msgctxt "@label"
+msgid "Sign out on this PC"
+msgstr "Вийти на цьому ПК"
+
+msgctxt "@info"
+msgid "Your settings stay on this PC and stop syncing."
+msgstr "Ваші налаштування залишаться на цьому ПК і припинять синхронізуватися."
+
+msgctxt "@action:button"
+msgid "Sign out"
+msgstr "Вийти"
+
+msgctxt "@title:window"
+msgid "Change your name"
+msgstr "Змінити ім'я"
+
+msgctxt "@action:button"
+msgid "Save"
+msgstr "Зберегти"
+
+msgctxt "@title:window"
+msgid "Sign out of your Raye account?"
+msgstr "Вийти з облікового запису Raye?"
+
+msgctxt "@info"
+msgid "Your settings stay on this PC and stop syncing. You can keep the picture and name your account gave this PC, or put back the ones it had before."
+msgstr "Ваші налаштування залишаться на цьому ПК і припинять синхронізуватися. Ви можете залишити зображення та ім'я, які дав цьому ПК обліковий запис, або повернути попередні."
+
+msgctxt "@action:button"
+msgid "Put them back and sign out"
+msgstr "Повернути попередні та вийти"
+
+msgctxt "@title:window"
+msgid "Choose a picture"
+msgstr "Обрати зображення"
+
+msgctxt "@item file type"
+msgid "Pictures (*.jpg *.jpeg *.png *.webp)"
+msgstr "Зображення (*.jpg *.jpeg *.png *.webp)"
+
+msgctxt "@info"
+msgid "Not synced yet"
+msgstr "Ще не синхронізовано"
+
+msgctxt "@info %1 is a time"
+msgid "Last synced today at %1"
+msgstr "Остання синхронізація сьогодні о %1"
+
+msgctxt "@info %1 is a date, %2 a time"
+msgid "Last synced %1 at %2"
+msgstr "Остання синхронізація %1 о %2"
+
+msgctxt "@label"
+msgid "Syncing…"
+msgstr "Синхронізація…"
+
+msgctxt "@action:button"
+msgid "Sync now"
+msgstr "Синхронізувати зараз"
+
+msgctxt "@title"
+msgid "Remember my preferences"
+msgstr "Запам'ятовувати мої вподобання"
+
+msgctxt "@label"
+msgid "Personalization"
+msgstr "Персоналізація"
+
+msgctxt "@info"
+msgid "Theme, colors, accent color and wallpaper"
+msgstr "Тема, кольори, колір акценту та шпалери"
+
+msgctxt "@label"
+msgid "Taskbar"
+msgstr "Панель завдань"
+
+msgctxt "@info"
+msgid "Pinned apps, size and alignment of the taskbar"
+msgstr "Закріплені програми, розмір і вирівнювання панелі завдань"
+
+msgctxt "@label"
+msgid "Language preferences"
+msgstr "Мовні параметри"
+
+msgctxt "@info"
+msgid "Display language, formats and keyboard layouts"
+msgstr "Мова інтерфейсу, формати та розкладки клавіатури"
+
+msgctxt "@label"
+msgid "Accessibility"
+msgstr "Спеціальні можливості"
+
+msgctxt "@info"
+msgid "Text size, cursor, keyboard and mouse keys, magnifier, color filters"
+msgstr "Розмір тексту, курсор, клавіші клавіатури та миші, лупа, колірні фільтри"
+
+msgctxt "@label"
+msgid "Other settings"
+msgstr "Інші параметри"
+
+msgctxt "@info"
+msgid "Sound, notifications, power, privacy, default apps, multitasking and more"
+msgstr "Звук, сповіщення, живлення, конфіденційність, типові програми, багатозадачність тощо"
+
+msgctxt "@label"
+msgid "Passwords and Wi-Fi networks"
+msgstr "Паролі та мережі Wi-Fi"
+
+msgctxt "@info"
+msgid "Coming later. They will be encrypted on this PC so only your devices can read them."
+msgstr "З'явиться пізніше. Вони будуть зашифровані на цьому ПК, щоб їх могли читати лише ваші пристрої."
+
+msgctxt "@title"
+msgid "Apps"
+msgstr "Програми"
+
+msgctxt "@label"
+msgid "Remember my apps"
+msgstr "Запам'ятовувати мої програми"
+
+msgctxt "@info"
+msgid "Lists the apps on this PC in your Store library, so you can install them on your other PCs."
+msgstr "Зберігає список програм із цього ПК у вашій бібліотеці Крамниці, щоб ви могли встановлювати їх на інших своїх ПК."
+
+msgctxt "@info last seen"
+msgid "Last seen %1 minute ago"
+msgid_plural "Last seen %1 minutes ago"
+msgstr[0] "Був у мережі %1 хвилину тому"
+msgstr[1] "Був у мережі %1 хвилини тому"
+msgstr[2] "Був у мережі %1 хвилин тому"
+
+msgctxt "@info last seen"
+msgid "Last seen %1 hour ago"
+msgid_plural "Last seen %1 hours ago"
+msgstr[0] "Був у мережі %1 годину тому"
+msgstr[1] "Був у мережі %1 години тому"
+msgstr[2] "Був у мережі %1 годин тому"
+
+msgctxt "@info"
+msgid "%1 app"
+msgid_plural "%1 apps"
+msgstr[0] "%1 програма"
+msgstr[1] "%1 програми"
+msgstr[2] "%1 програм"
+
+msgctxt "@info last seen"
+msgid "Active now"
+msgstr "Зараз у мережі"
+
+msgctxt "@info %1 is a date"
+msgid "Last seen %1"
+msgstr "Був у мережі %1"
+
+msgctxt "@info %1 is a version"
+msgid "Raye %1"
+msgstr "Raye %1"
+
+msgctxt "@label %1 is the PC's name"
+msgid "%1 (this PC)"
+msgstr "%1 (цей ПК)"
+
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "Видалити"
+
+msgctxt "@info"
+msgid "No devices"
+msgstr "Немає пристроїв"
+
+msgctxt "@info"
+msgid "Sign in on a PC and it shows up here."
+msgstr "Увійдіть на ПК, і він з'явиться тут."
+
+msgctxt "@info"
+msgid "A PC you remove is signed out the next time it goes online. Its settings stay on it."
+msgstr "Видалений ПК вийде з облікового запису під час наступного підключення до мережі. Його налаштування залишаться на ньому."
+
+msgctxt "@title:window"
+msgid "Sign out this PC?"
+msgstr "Вийти на цьому ПК?"
+
+msgctxt "@title:window %1 is a PC's name"
+msgid "Remove %1?"
+msgstr "Видалити %1?"
+
+msgctxt "@info"
+msgid "This PC stops syncing with your Raye account. Its settings stay here."
+msgstr "Цей ПК припинить синхронізуватися з вашим обліковим записом Raye. Його налаштування залишаться тут."
+
+msgctxt "@info"
+msgid "It's signed out of your Raye account and stops syncing."
+msgstr "На ньому буде виконано вихід із вашого облікового запису Raye, і синхронізація припиниться."
+
+msgctxt "@label"
+msgid "Syncing your settings"
+msgstr "Синхронізація налаштувань"
+
+msgctxt "@info"
+msgid "Sign in or create your account on the page that just opened. New account? Open the link in the email we send, then sign in on that same page."
+msgstr "Увійдіть або створіть обліковий запис на сторінці, щойно відкритій. Новий обліковий запис? Відкрийте посилання в надісланому нами листі, а потім увійдіть на тій самій сторінці."
+
+msgctxt "@info"
+msgid "Your settings and picture are going to your Raye account. This takes a few seconds."
+msgstr "Ваші налаштування та зображення надсилаються до вашого облікового запису Raye. Це триватиме кілька секунд."
+
+msgctxt "@label"
+msgid "Which settings do you want to keep?"
+msgstr "Які налаштування ви хочете зберегти?"
+
+msgctxt "@title:window"
+msgid "Which settings do you want to keep?"
+msgstr "Які налаштування ви хочете зберегти?"
+
+msgctxt "@info"
+msgid "Your Raye account already has settings, and %1 is different on this PC."
+msgid_plural "Your Raye account already has settings, and %1 are different on this PC."
+msgstr[0] "У вашому обліковому записі Raye вже є налаштування, і %1 на цьому ПК відрізняється."
+msgstr[1] "У вашому обліковому записі Raye вже є налаштування, і %1 на цьому ПК відрізняються."
+msgstr[2] "У вашому обліковому записі Raye вже є налаштування, і %1 на цьому ПК відрізняються."
+
+msgctxt "@info"
+msgid "Your Raye account already has settings from another PC, and %1 of them is different here. Keep this PC's and they go to your account, or use your account's and this PC changes to match. Your picture goes with the choice."
+msgid_plural "Your Raye account already has settings from another PC, and %1 of them are different here. Keep this PC's and they go to your account, or use your account's and this PC changes to match. Your picture goes with the choice."
+msgstr[0] "У вашому обліковому записі Raye вже є налаштування з іншого ПК, і %1 з них тут відрізняється. Залиште налаштування цього ПК, щоб надіслати їх до облікового запису, або використайте налаштування облікового запису, щоб цей ПК оновився відповідно до них. Зображення слідує за вашим вибором."
+msgstr[1] "У вашому обліковому записі Raye вже є налаштування з іншого ПК, і %1 з них тут відрізняються. Залиште налаштування цього ПК, щоб надіслати їх до облікового запису, або використайте налаштування облікового запису, щоб цей ПК оновився відповідно до них. Зображення слідує за вашим вибором."
+msgstr[2] "У вашому обліковому записі Raye вже є налаштування з іншого ПК, і %1 з них тут відрізняються. Залиште налаштування цього ПК, щоб надіслати їх до облікового запису, або використайте налаштування облікового запису, щоб цей ПК оновився відповідно до них. Зображення слідує за вашим вибором."
+
+msgctxt "@action:button"
+msgid "Keep this PC's"
+msgstr "Залишити з цього ПК"
+
+msgctxt "@action:button"
+msgid "Use the account's"
+msgstr "Використати з облікового запису"
+
+msgctxt "@action:button"
+msgid "Use my account's"
+msgstr "Використати з мого облікового запису"
+
+msgctxt "@action:button"
+msgid "Decide later"
+msgstr "Вирішити пізніше"
+
+msgctxt "@info"
+msgid "Your Raye account is connected"
+msgstr "Ваш обліковий запис Raye підключено"
+
+msgctxt "@info"
+msgid "Your settings and picture now stay the same on every PC you sign in to."
+msgstr "Тепер ваші налаштування та зображення залишаються однаковими на кожному ПК, на якому ви входите."
+
+msgctxt "@label"
+msgid "Sign in with a Raye account instead"
+msgstr "Увійти з обліковим записом Raye"
+
+msgctxt "@info"
+msgid "Your settings and picture on every PC you use. This account and your files stay as they are."
+msgstr "Ваші налаштування та зображення на кожному ПК, яким ви користуєтеся. Цей обліковий запис і ваші файли залишаться без змін."
+
+msgctxt "@label"
+msgid "Raye account"
+msgstr "Обліковий запис Raye"
+
+msgctxt "@action:button"
+msgid "Manage your account"
+msgstr "Керувати обліковим записом"
+
+msgctxt "@action:button opens account.rayelinux.com"
+msgid "Manage your account"
+msgstr "Керувати обліковим записом"
+
+msgctxt "@info %1 is a date and time"
+msgid "Last synced %1"
+msgstr "Остання синхронізація %1"
+
+msgctxt "@label"
+msgid "Stop using this account on this PC"
+msgstr "Припинити використання цього облікового запису на цьому ПК"
+
+msgctxt "@info"
+msgid "Sign in with this PC's account only. Your settings and files stay here."
+msgstr "Входити лише з обліковим записом цього ПК. Ваші налаштування та файли залишаться тут."
+
+msgctxt "@info"
+msgid "Theme, wallpaper, taskbar, language, accessibility and the rest of Settings, on every PC you sign in to."
+msgstr "Тема, шпалери, панель завдань, мова, спеціальні можливості та решта Параметрів — на кожному ПК, на якому ви входите."
+
+msgctxt "@label %1 is Sudo user or Standard user"
+msgid "Raye account · %1"
+msgstr "Обліковий запис Raye · %1"
+
+msgctxt "@label %1 is Sudo user or Standard user"
+msgid "Local account · %1"
+msgstr "Локальний обліковий запис · %1"
+
+msgctxt "@info"
+msgid "Signed in. Your settings and picture sync across your PCs."
+msgstr "Вхід виконано. Ваші налаштування та зображення синхронізуються між вашими ПК."
+
+msgid "Sign in to keep your settings and picture the same on every PC. Not needed to use Raye."
+msgstr "Увійдіть, щоб зберігати однакові налаштування та зображення на кожному ПК. Для користування Raye це не обов'язково."
+
+msgctxt "@action:button opens Accounts > Your info"
+msgid "Sign in"
+msgstr "Увійти"
+
+msgctxt "@title"
+msgid "Starting phone linking…"
+msgstr "Запуск зв'язування телефону…"
+
+msgctxt "@info"
+msgid "This takes a few seconds."
+msgstr "Це триватиме кілька секунд."
+
+msgctxt "@title"
+msgid "Phone linking didn't start"
+msgstr "Зв'язування телефону не запустилося"
+
+msgctxt "@info"
+msgid "Restart your PC, then open this page again."
+msgstr "Перезавантажте ПК, а потім відкрийте цю сторінку знову."
+
+msgctxt "@title"
+msgid "Phone linking isn't installed"
+msgstr "Зв'язування телефону не встановлено"
+
+msgctxt "@info"
+msgid "Install updates to get it back."
+msgstr "Встановіть оновлення, щоб повернути його."
+
+msgctxt "@info"
+msgid "Your other PCs get it too"
+msgstr "Інші ваші ПК також отримають його"
+
+msgctxt "@label"
+msgid "Sync my settings"
+msgstr "Синхронізувати мої налаштування"
+
+msgctxt "@info"
+msgid "Your Raye settings follow you to every PC signed in to this account. Passwords and Wi-Fi networks never leave this PC."
+msgstr "Ваші налаштування Raye слідують за вами на кожен ПК, на якому виконано вхід у цей обліковий запис. Паролі та мережі Wi-Fi ніколи не залишають цей ПК."
