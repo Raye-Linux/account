@@ -79,9 +79,24 @@ async fn staff(app: &Shared, who: Option<Web>) -> std::result::Result<Web, Respo
     Ok(w)
 }
 
+const OWNER_HANDLE: &str = "techoraye";
+
+async fn is_owner(db: &sqlx::PgPool, account_id: Uuid) -> bool {
+    sqlx::query_scalar::<_, bool>(
+        "SELECT lower(coalesce(handle, '')) = $2 FROM accounts WHERE id = $1",
+    )
+    .bind(account_id)
+    .bind(OWNER_HANDLE)
+    .fetch_optional(db)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(false)
+}
+
 fn role_label(role: &str, l: Lang) -> &'static str {
     match role {
-        "staff" => tr(l, "Staff", "Équipe"),
+        "staff" => "Raye Team",
         "moderator" => tr(l, "Moderator", "Modérateur"),
         _ => tr(l, "Member", "Membre"),
     }
@@ -310,8 +325,27 @@ async fn account_page(app: &Shared, w: &Web, id: Uuid, done: Option<&str>) -> Re
         )
     };
     let is_self = id == w.account_id;
-    let role_form = if role == "staff" || is_self {
-        format!("<p>{}</p>", tr(l, "Staff accounts change only from the server's command line.", "Les comptes de l'équipe ne se changent que depuis la ligne de commande du serveur."))
+    let actor_owner = is_owner(&app.db, w.account_id).await;
+    let target_owner = handle.as_deref().map(|h| h.eq_ignore_ascii_case(OWNER_HANDLE)).unwrap_or(false);
+    let role_form = if is_self || target_owner {
+        format!("<p>{}</p>", tr(l, "The owner role cannot be changed here.", "Le rôle du propriétaire ne peut pas être modifié ici."))
+    } else if actor_owner {
+        let opts: String = ROLES
+            .iter()
+            .map(|r| {
+                let sel = if *r == role { " selected" } else { "" };
+                format!("<option value=\"{r}\"{sel}>{}</option>", role_label(r, l))
+            })
+            .collect();
+        format!(
+            "<form method=\"post\" action=\"{base}/role\">{csrf}<label for=\"role\">{lab}</label>\
+             <select id=\"role\" name=\"role\">{opts}</select>\
+             <button type=\"submit\" class=\"secondary\">{go}</button></form>",
+            lab = tr(l, "Set role", "Définir le rôle"),
+            go = tr(l, "Save role", "Enregistrer le rôle"),
+        )
+    } else if role == "staff" {
+        format!("<p>{}</p>", tr(l, "Only the owner can change Raye Team accounts.", "Seul le propriétaire peut modifier les comptes Raye Team."))
     } else {
         let other = if role == "moderator" { "member" } else { "moderator" };
         format!(
@@ -320,7 +354,7 @@ async fn account_page(app: &Shared, w: &Web, id: Uuid, done: Option<&str>) -> Re
             go = if other == "moderator" { tr(l, "Make moderator", "Nommer modérateur") } else { tr(l, "Make member again", "Remettre membre") },
         )
     };
-    let suspend_form = if role == "staff" || is_self {
+    let suspend_form = if is_self || target_owner || (role == "staff" && !actor_owner) {
         String::new()
     } else if let Some(at) = suspended {
         format!(
@@ -518,21 +552,22 @@ pub struct RoleForm {
     role: String,
 }
 
-/// `POST /account/admin/u/{id}/role`: member or moderator; never staff, and
-/// never on a staff account or on oneself.
+/// `POST /account/admin/u/{id}/role`: member or moderator for Raye Team;
+/// the owner (`techoraye`) may assign or modify any role including Raye Team (`staff`).
 pub async fn role(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Path(id): Path<Uuid>, Form(f): Form<RoleForm>) -> Response {
     let (w, current) = match action_gate(&app, who, &f.csrf, id).await {
         Ok(x) => x,
         Err(r) => return r,
     };
     let page = format!("/account/admin/u/{id}");
-    if id == w.account_id {
+    if id == w.account_id || is_owner(&app.db, id).await {
         return back(&format!("{page}?done=self"));
     }
-    if current == "staff" || f.role == "staff" {
+    let actor_owner = is_owner(&app.db, w.account_id).await;
+    if !actor_owner && (current == "staff" || f.role == "staff") {
         return back(&format!("{page}?done=staff"));
     }
-    if !matches!(f.role.as_str(), "member" | "moderator") {
+    if !ROLES.contains(&f.role.as_str()) {
         return back(&format!("{page}?done=error"));
     }
     match set_role(&app.db, Some(w.account_id), id, &f.role).await {
@@ -569,15 +604,16 @@ pub async fn suspend(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Path(id
         Err(r) => return r,
     };
     let page = format!("/account/admin/u/{id}");
-    if id == w.account_id {
+    if id == w.account_id || is_owner(&app.db, id).await {
         return back(&format!("{page}?done=self"));
     }
-    if current == "staff" {
+    let actor_owner = is_owner(&app.db, w.account_id).await;
+    if current == "staff" && !actor_owner {
         return back(&format!("{page}?done=staff"));
     }
     let reason: String = f.reason.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(200).collect();
     let res = match f.action.as_str() {
-        "suspend" if !reason.is_empty() => suspend_account(&app, w.account_id, id, &reason).await.map(|_| "suspend"),
+        "suspend" if !reason.is_empty() => suspend_account(&app, w.account_id, id, &reason, actor_owner).await.map(|_| "suspend"),
         "restore" => restore_account(&app, w.account_id, id).await.map(|_| "restore"),
         _ => return back(&format!("{page}?done=error")),
     };
@@ -587,14 +623,15 @@ pub async fn suspend(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Path(id
     }
 }
 
-async fn suspend_account(app: &Shared, actor: Uuid, id: Uuid, reason: &str) -> Result<()> {
+async fn suspend_account(app: &Shared, actor: Uuid, id: Uuid, reason: &str, allow_staff: bool) -> Result<()> {
     let mut tx = app.db.begin().await?;
     let n = sqlx::query(
         "UPDATE accounts SET suspended_at = now(), suspend_reason = $2, updated_at = now()
-          WHERE id = $1 AND suspended_at IS NULL AND role <> 'staff'",
+          WHERE id = $1 AND suspended_at IS NULL AND ($3 OR role <> 'staff')",
     )
     .bind(id)
     .bind(reason)
+    .bind(allow_staff)
     .execute(&mut *tx)
     .await?
     .rows_affected();

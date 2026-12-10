@@ -26,15 +26,18 @@
 //! from the ticket at every sign-in, so there is one place that decides it.
 
 use axum::extract::{Query, State};
-use axum::http::{header, HeaderValue};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::Json;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
-use ed25519_dalek::{Signer, SigningKey};
-use serde::Deserialize;
+use ed25519_dalek::{Signature, Signer, SigningKey};
+use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::error::Error;
+use crate::tokens::AuthDevice;
 use crate::web::MaybeWeb;
 use crate::Shared;
 use raye_account_common::random_token;
@@ -42,6 +45,10 @@ use raye_account_common::random_token;
 pub const AUDIENCE: &str = "raye-community";
 pub const SIGNED_PREFIX: &str = "raye-community-ticket-v1.";
 pub const TICKET_TTL_SECS: i64 = 120;
+
+pub const AVATAR_AUDIENCE: &str = "raye-community-avatar";
+pub const AVATAR_SIGNED_PREFIX: &str = "raye-community-avatar-v1.";
+pub const AVATAR_TTL_SECS: i64 = 300;
 
 /// The Raye Team panel of rayelinux.com signs in the same way, with its own
 /// key and audience: a Community ticket never opens the panel.
@@ -101,7 +108,59 @@ impl CommunityIssuer {
     }
 
     pub fn ticket(&self, account: Uuid, name: &str, state: &str, now: i64, role: &str, badges: &[String]) -> String {
+        self.ticket_with_avatar(account, name, state, now, role, badges, None)
+    }
+
+    pub fn avatar_token(&self, account: Uuid, etag: &str, now: i64) -> String {
         let payload = serde_json::json!({
+            "aud": AVATAR_AUDIENCE,
+            "sub": account,
+            "etag": etag,
+            "iat": now,
+            "exp": now + AVATAR_TTL_SECS,
+        });
+        let body = URL_SAFE_NO_PAD.encode(payload.to_string());
+        let sig = self.key.sign(format!("{AVATAR_SIGNED_PREFIX}{body}").as_bytes());
+        format!("av1.{body}.{}", URL_SAFE_NO_PAD.encode(sig.to_bytes()))
+    }
+
+    pub fn verify_avatar_token(&self, raw: &str, now: i64) -> Option<(Uuid, String)> {
+        if raw.len() > 2048 {
+            return None;
+        }
+        let mut parts = raw.split('.');
+        let (Some("av1"), Some(body), Some(sig), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+            return None;
+        };
+        let sig = URL_SAFE_NO_PAD.decode(sig).ok()?;
+        let sig = Signature::from_slice(&sig).ok()?;
+        self.key.verifying_key().verify_strict(format!("{AVATAR_SIGNED_PREFIX}{body}").as_bytes(), &sig).ok()?;
+        #[derive(Deserialize)]
+        struct AvatarClaims {
+            aud: String,
+            sub: Uuid,
+            etag: String,
+            iat: i64,
+            exp: i64,
+        }
+        let claims: AvatarClaims = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(body).ok()?).ok()?;
+        if claims.aud != AVATAR_AUDIENCE || claims.iat > now + 30 || claims.exp < now - 30 {
+            return None;
+        }
+        Some((claims.sub, claims.etag))
+    }
+
+    pub fn ticket_with_avatar(
+        &self,
+        account: Uuid,
+        name: &str,
+        state: &str,
+        now: i64,
+        role: &str,
+        badges: &[String],
+        avatar_etag: Option<&str>,
+    ) -> String {
+        let mut payload = serde_json::json!({
             "aud": self.aud,
             "sub": account,
             "name": name,
@@ -112,6 +171,12 @@ impl CommunityIssuer {
             "role": role,
             "badges": badges,
         });
+        if self.aud == AUDIENCE {
+            if let Some(etag) = avatar_etag {
+                payload["avatar_etag"] = serde_json::Value::String(etag.to_owned());
+                payload["avatar_token"] = serde_json::Value::String(self.avatar_token(account, etag, now));
+            }
+        }
         let body = URL_SAFE_NO_PAD.encode(payload.to_string());
         let sig = self.key.sign(format!("{}{body}", self.prefix).as_bytes());
         format!("rc1.{body}.{}", URL_SAFE_NO_PAD.encode(sig.to_bytes()))
@@ -138,6 +203,117 @@ fn state_ok(s: &str) -> bool {
 #[derive(Deserialize)]
 pub struct TicketQuery {
     state: Option<String>,
+    prompt: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ApiTicketBody {
+    state: String,
+}
+
+#[derive(Serialize)]
+pub struct ApiTicketReply {
+    ticket: String,
+}
+
+/// `POST /v1/community/ticket`: issues a one-time Community sign-in ticket for
+/// a desktop Raye Account session (Bearer token), bound to `state`.
+pub async fn api_ticket(
+    State(app): State<Shared>,
+    auth: AuthDevice,
+    Json(body): Json<ApiTicketBody>,
+) -> crate::error::Result<Json<ApiTicketReply>> {
+    let Some(issuer) = app.config.community.as_ref() else {
+        return Err(Error::NotFound);
+    };
+    if !state_ok(&body.state) {
+        return Err(Error::BadRequest("bad_state"));
+    }
+    let (name, role, avatar_etag): (String, String, Option<String>) = sqlx::query_as(
+        "SELECT display_name, role, avatar_etag FROM accounts WHERE id = $1",
+    )
+    .bind(auth.account_id)
+    .fetch_optional(&app.db)
+    .await?
+    .ok_or(Error::Unauthorized)?;
+    let badges = crate::profile::badges_of(&app, auth.account_id).await?;
+    let ticket = issuer.ticket_with_avatar(
+        auth.account_id,
+        &name,
+        &body.state,
+        OffsetDateTime::now_utc().unix_timestamp(),
+        &role,
+        &badges,
+        avatar_etag.as_deref(),
+    );
+    Ok(Json(ApiTicketReply { ticket }))
+}
+
+fn cors_headers(res: &mut Response, origin: &str) {
+    if let Ok(val) = HeaderValue::from_str(origin) {
+        let h = res.headers_mut();
+        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, val);
+        h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, OPTIONS"));
+        h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("Authorization"));
+        h.insert(header::VARY, HeaderValue::from_static("Origin"));
+    }
+}
+
+/// `OPTIONS /v1/community/avatar`: CORS preflight for Raye Community.
+pub async fn avatar_preflight(State(app): State<Shared>) -> Response {
+    let Some(issuer) = app.config.community.as_ref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mut res = StatusCode::NO_CONTENT.into_response();
+    cors_headers(&mut res, &issuer.url);
+    res
+}
+
+/// `GET /v1/community/avatar`: serves the Raye Account PNG to Raye Community
+/// using the short-lived `av1.*` bearer token issued inside a sign-in ticket.
+/// Works even when the account's public profile is disabled.
+pub async fn avatar(State(app): State<Shared>, headers: HeaderMap) -> Response {
+    let Some(issuer) = app.config.community.as_ref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let err = |status: StatusCode| {
+        let mut res = status.into_response();
+        cors_headers(&mut res, &issuer.url);
+        res
+    };
+    let Some(raw) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+    else {
+        return err(StatusCode::UNAUTHORIZED);
+    };
+    let now = OffsetDateTime::now_utc().unix_timestamp();
+    let Some((account_id, expected_etag)) = issuer.verify_avatar_token(raw.trim(), now) else {
+        return err(StatusCode::UNAUTHORIZED);
+    };
+    let row: std::result::Result<Option<(Option<Vec<u8>>, Option<String>)>, _> =
+        sqlx::query_as("SELECT avatar_png, avatar_etag FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .fetch_optional(&app.db)
+            .await;
+    let Ok(Some((Some(png), Some(etag)))) = row else {
+        return err(StatusCode::NOT_FOUND);
+    };
+    if etag != expected_etag {
+        return err(StatusCode::NOT_FOUND);
+    }
+    let mut res = (
+        [
+            (header::CONTENT_TYPE, "image/png".to_owned()),
+            (header::ETAG, format!("\"{etag}\"")),
+            (header::CACHE_CONTROL, "private, no-store".to_owned()),
+        ],
+        png,
+    )
+        .into_response();
+    cors_headers(&mut res, &issuer.url);
+    res
 }
 
 /// `GET /account/community/ticket?state=...`
@@ -155,9 +331,16 @@ pub async fn staff_ticket(State(app): State<Shared>, who: MaybeWeb, q: Query<Tic
 async fn hand_off(app: Shared, issuer: Option<CommunityIssuer>, here: &str, MaybeWeb(who): MaybeWeb,
                   Query(q): Query<TicketQuery>) -> Response {
     let Some(issuer) = issuer.as_ref() else {
-        return axum::http::StatusCode::NOT_FOUND.into_response();
+        return StatusCode::NOT_FOUND.into_response();
     };
     let Some(w) = who else {
+        if q.prompt.as_deref() == Some("none") {
+            let mut res = Redirect::to(&format!("{}{}#silent=1", issuer.url, issuer.callback)).into_response();
+            let h = res.headers_mut();
+            h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+            h.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+            return res;
+        }
         return Redirect::to(&format!("/signin?next={here}")).into_response();
     };
     let to = match q.state.filter(|s| state_ok(s)) {
@@ -169,7 +352,23 @@ async fn hand_off(app: Shared, issuer: Option<CommunityIssuer>, here: &str, Mayb
                 Ok(b) => b,
                 Err(e) => return e.into_response(),
             };
-            let t = issuer.ticket(w.account_id, &w.name, &state, OffsetDateTime::now_utc().unix_timestamp(), &w.role, &badges);
+            let avatar_etag: Option<String> = match sqlx::query_scalar("SELECT avatar_etag FROM accounts WHERE id = $1")
+                .bind(w.account_id)
+                .fetch_optional(&app.db)
+                .await
+            {
+                Ok(v) => v.flatten(),
+                Err(e) => return crate::error::Error::from(e).into_response(),
+            };
+            let t = issuer.ticket_with_avatar(
+                w.account_id,
+                &w.name,
+                &state,
+                OffsetDateTime::now_utc().unix_timestamp(),
+                &w.role,
+                &badges,
+                avatar_etag.as_deref(),
+            );
             format!("{}{}#ticket={t}", issuer.url, issuer.callback)
         }
     };
@@ -240,5 +439,19 @@ mod tests {
         assert!(CommunityIssuer::from_env(Some(URL_SAFE_NO_PAD.encode([1u8; 32])), Some("http://c.example".into())).is_err());
         let ok = CommunityIssuer::from_env(Some(URL_SAFE_NO_PAD.encode([1u8; 32])), Some("https://c.example/".into())).unwrap().unwrap();
         assert_eq!(ok.url, "https://c.example");
+    }
+
+    #[test]
+    fn avatar_token_verifies_and_expires() {
+        let i = issuer();
+        let id = Uuid::new_v4();
+        let t = i.ticket_with_avatar(id, "Ana", "state-0123456789abcdef", 1000, "member", &[], Some("abc123etag"));
+        let parts: Vec<&str> = t.split('.').collect();
+        let p: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
+        assert_eq!(p["avatar_etag"], "abc123etag");
+        let av = p["avatar_token"].as_str().expect("avatar_token present");
+        assert_eq!(i.verify_avatar_token(av, 1050), Some((id, "abc123etag".to_owned())));
+        assert_eq!(i.verify_avatar_token(av, 1000 + AVATAR_TTL_SECS + 100), None);
+        assert_eq!(i.verify_avatar_token("av1.bad.sig", 1050), None);
     }
 }
