@@ -745,6 +745,25 @@ impl Account {
         Ok(list.to_string())
     }
 
+    /// Asks the account server for a short-lived, state-bound Community sign-in ticket.
+    async fn community_ticket(&self, state: String) -> fdo::Result<String> {
+        self.shared.touch();
+        let ok = (16..=128).contains(&state.len())
+            && state.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        if !ok {
+            return Err(failed("bad_state"));
+        }
+        let snap = self.shared.snapshot();
+        if !snap.signed_in {
+            return Err(failed("signed_out"));
+        }
+        let body = json!({ "state": state });
+        let reply: Value = with_client(&snap, move |c| c.json("POST", "/v1/community/ticket", Some(&body)))
+            .await
+            .map_err(failed)?;
+        reply["ticket"].as_str().map(str::to_owned).ok_or_else(|| failed("server"))
+    }
+
     #[zbus(signal)]
     async fn changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 }

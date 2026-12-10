@@ -91,6 +91,7 @@ public:
     Q_INVOKABLE void setDisplayName(const QString &name);
     Q_INVOKABLE void uploadPicture(const QUrl &file);
     Q_INVOKABLE void loadLibrary();
+    Q_INVOKABLE void requestCommunityTicket(const QString &state);
     // "pc" or "account"
     Q_INVOKABLE void keepSettings(const QString &from);
     Q_INVOKABLE void dismissConnected();
@@ -100,6 +101,7 @@ Q_SIGNALS:
     void syncingChanged();
     void devicesChanged();
     void libraryChanged();
+    void communityTicketReady(const QString &ticket);
     // action: the method that failed; code: what the service said
     void actionFailed(const QString &action, const QString &code);
 

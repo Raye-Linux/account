@@ -70,8 +70,8 @@ void RayeAccount::call(const QString &method, const QVariantList &args, Done don
             const QString code = reply.errorName() == QLatin1String("org.freedesktop.DBus.Error.ServiceUnknown")
                 ? QStringLiteral("no_service")
                 : reply.errorMessage();
-            // RefreshProfile runs in the background: offline is not an error to show
-            if (method != QLatin1String("RefreshProfile"))
+            // RefreshProfile and CommunityTicket run in the background: offline/signed-out is not an error to show
+            if (method != QLatin1String("RefreshProfile") && method != QLatin1String("CommunityTicket"))
                 Q_EMIT actionFailed(method, code);
             if (done)
                 done(QString());
@@ -198,5 +198,16 @@ void RayeAccount::loadLibrary()
             return;
         m_library = parseList(json);
         Q_EMIT libraryChanged();
+    });
+}
+
+void RayeAccount::requestCommunityTicket(const QString &state)
+{
+    if (!m_available || state.isEmpty()) {
+        Q_EMIT communityTicketReady(QString());
+        return;
+    }
+    call(QStringLiteral("CommunityTicket"), {state}, [this](const QString &ticket) {
+        Q_EMIT communityTicketReady(ticket);
     });
 }
