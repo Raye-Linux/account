@@ -288,10 +288,11 @@ mod tests {
 
     #[test]
     fn the_migration_allows_exactly_the_badges_named_here() {
-        let sql = include_str!("../migrations/0007_public_profiles.sql");
+        // the last migration that sets the badge check (0010 added "admin")
+        let sql = include_str!("../migrations/0010_admin_badge.sql");
         for (id, _, _) in BADGES {
-            assert!(sql.contains(&format!("'{id}'")), "{id} missing from the database check");
+            assert!(sql.contains(&format!("'{id}'::text")), "{id} missing from the database check");
         }
-        assert_eq!(sql.matches("', '").count() + 1, BADGES.len(), "the check lists other badges");
+        assert_eq!(sql.matches("'::text").count(), BADGES.len(), "the check lists other badges");
     }
 }
