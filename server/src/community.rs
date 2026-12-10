@@ -55,6 +55,11 @@ pub const AVATAR_TTL_SECS: i64 = 300;
 pub const STAFF_AUDIENCE: &str = "raye-staff";
 pub const STAFF_SIGNED_PREFIX: &str = "raye-staff-ticket-v1.";
 
+/// rayelinux.com itself (reviews of Raye Linux): its own key and audience too,
+/// so a site ticket opens neither Community nor the panel.
+pub const SITE_AUDIENCE: &str = "raye-site";
+pub const SITE_SIGNED_PREFIX: &str = "raye-site-ticket-v1.";
+
 #[derive(Clone)]
 pub struct CommunityIssuer {
     pub key: SigningKey,
@@ -87,6 +92,12 @@ impl CommunityIssuer {
     pub fn staff_from_env(key: Option<String>, url: Option<String>) -> Result<Option<CommunityIssuer>, String> {
         Self::read(key, url, "RAYE_ACCOUNT_STAFF", STAFF_AUDIENCE, STAFF_SIGNED_PREFIX,
                    "/api/staff/auth/start", "/api/staff/auth/callback")
+    }
+
+    /// RAYE_ACCOUNT_SITE_KEY / RAYE_ACCOUNT_SITE_URL: sign-in on rayelinux.com.
+    pub fn site_from_env(key: Option<String>, url: Option<String>) -> Result<Option<CommunityIssuer>, String> {
+        Self::read(key, url, "RAYE_ACCOUNT_SITE", SITE_AUDIENCE, SITE_SIGNED_PREFIX,
+                   "/api/site/auth/start", "/api/site/auth/callback")
     }
 
     fn read(key: Option<String>, url: Option<String>, var: &str, aud: &'static str, prefix: &'static str,
@@ -189,7 +200,9 @@ impl CommunityIssuer {
 /// the community ends there.
 pub fn form_targets(app: &Shared, base: &str) -> String {
     let mut out = base.to_owned();
-    for c in [app.config.community.as_ref(), app.config.staff.as_ref()].into_iter().flatten() {
+    for c in [app.config.community.as_ref(), app.config.staff.as_ref(), app.config.site.as_ref()]
+        .into_iter()
+        .flatten() {
         out.push(' ');
         out.push_str(&c.url);
     }
@@ -328,6 +341,12 @@ pub async fn staff_ticket(State(app): State<Shared>, who: MaybeWeb, q: Query<Tic
     hand_off(app, issuer, "/account/staff/ticket", who, q).await
 }
 
+/// `GET /account/site/ticket?state=...`: sign-in on rayelinux.com (reviews)
+pub async fn site_ticket(State(app): State<Shared>, who: MaybeWeb, q: Query<TicketQuery>) -> Response {
+    let issuer = app.config.site.clone();
+    hand_off(app, issuer, "/account/site/ticket", who, q).await
+}
+
 async fn hand_off(app: Shared, issuer: Option<CommunityIssuer>, here: &str, MaybeWeb(who): MaybeWeb,
                   Query(q): Query<TicketQuery>) -> Response {
     let Some(issuer) = issuer.as_ref() else {
@@ -423,6 +442,23 @@ mod tests {
         let p: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
         assert_eq!(p["aud"], STAFF_AUDIENCE);
         assert_eq!(i.callback, "/api/staff/auth/callback");
+    }
+
+    #[test]
+    fn a_site_ticket_opens_neither_the_panel_nor_community() {
+        let i = CommunityIssuer::site_from_env(Some(URL_SAFE_NO_PAD.encode([7u8; 32])), Some("https://rayelinux.com".into()))
+            .unwrap()
+            .unwrap();
+        let t = i.ticket(Uuid::new_v4(), "Ana", "state-0123456789abcdef", 1000, "member", &[]);
+        let parts: Vec<&str> = t.split('.').collect();
+        let sig = Signature::from_slice(&URL_SAFE_NO_PAD.decode(parts[2]).unwrap()).unwrap();
+        i.key.verifying_key().verify(format!("{SITE_SIGNED_PREFIX}{}", parts[1]).as_bytes(), &sig).unwrap();
+        for other in [SIGNED_PREFIX, STAFF_SIGNED_PREFIX] {
+            assert!(i.key.verifying_key().verify(format!("{other}{}", parts[1]).as_bytes(), &sig).is_err());
+        }
+        let p: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
+        assert_eq!(p["aud"], SITE_AUDIENCE);
+        assert_eq!(i.callback, "/api/site/auth/callback");
     }
 
     #[test]

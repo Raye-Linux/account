@@ -34,6 +34,8 @@ pub struct Config {
     pub community: Option<CommunityIssuer>,
     /// the Raye Team panel of rayelinux.com, signed in like Raye Community
     pub staff: Option<CommunityIssuer>,
+    /// rayelinux.com sign-in, for the reviews
+    pub site: Option<CommunityIssuer>,
 }
 
 /// Plain http only on the loopback, the same rule the desktop client applies
@@ -89,9 +91,11 @@ impl Config {
         };
         let community = CommunityIssuer::from_env(var("RAYE_ACCOUNT_COMMUNITY_KEY"), var("RAYE_ACCOUNT_COMMUNITY_URL"))?;
         let staff = CommunityIssuer::staff_from_env(var("RAYE_ACCOUNT_STAFF_KEY"), var("RAYE_ACCOUNT_STAFF_URL"))?;
+        let site = CommunityIssuer::site_from_env(var("RAYE_ACCOUNT_SITE_KEY"), var("RAYE_ACCOUNT_SITE_URL"))?;
         Ok(Config {
             community,
             staff,
+            site,
             database_url,
             listen,
             trust_proxy: flag("RAYE_ACCOUNT_TRUST_PROXY"),
@@ -121,6 +125,7 @@ impl Config {
             totp_key: Some(SecretKey::random()),
             community: None,
             staff: None,
+            site: None,
         }
     }
 
