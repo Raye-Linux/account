@@ -403,10 +403,14 @@ fn signin_step(app: &Shared, lang: Lang, next: &str, email: &str, error: Option<
         } else {
             format!(
                 "<div class=\"divider\"><span>{or}</span></div>\
-                 <button type=\"button\" class=\"secondary wide\" data-passkey=\"signin\" data-next=\"{next}\" hidden>{pk}</button>",
+                 <button type=\"button\" class=\"secondary wide\" data-passkey=\"signin\" data-next=\"{next}\" hidden>{pk}</button>\
+                 <p class=\"aside\">{none} <a href=\"/signup?next={nq}\">{create}</a></p>",
                 or = tr(lang, "or", "ou"),
                 next = escape(next),
                 pk = tr(lang, "Sign in with a passkey", "Se connecter avec une clé d'accès"),
+                none = tr(lang, "No account?", "Pas de compte ?"),
+                nq = escape(&crate::pages::urlencode(next)),
+                create = tr(lang, "Create an account", "Créer un compte"),
             )
         },
     );
@@ -1489,4 +1493,95 @@ mod tests {
         assert_eq!(initials("ana"), "A");
         assert_eq!(initials("élise de la tour"), "ÉT");
     }
+}
+
+
+// ------------------------------------------------------------------ sign-up
+
+/// `GET /signup`: create a Raye account on the web (rayelinux.com links here).
+/// The same path as the sign-up screen of the app: a confirmation letter,
+/// and the same answer whether the address is free or taken.
+pub async fn signup_page(State(app): State<Shared>, lang: Lang, Query(q): Query<SignInQuery>) -> Response {
+    let next = q.next.filter(|n| next_ok(n)).unwrap_or_else(|| "/account".into());
+    signup_form(&app, lang, &next, "", "", None, StatusCode::OK)
+}
+
+fn signup_form(app: &Shared, lang: Lang, next: &str, email: &str, name: &str, error: Option<&str>, status: StatusCode) -> Response {
+    let ts = OffsetDateTime::now_utc().unix_timestamp();
+    let mac = form_mac(app, "signup", "", ts, next);
+    let body = format!(
+        "<h1>{title}</h1><p class=\"lead\">{lead}</p>{err}\
+         <form method=\"post\" action=\"/signup\">\
+         <input type=\"hidden\" name=\"next\" value=\"{next}\"><input type=\"hidden\" name=\"ts\" value=\"{ts}\">\
+         <input type=\"hidden\" name=\"mac\" value=\"{mac}\">\
+         <label for=\"display_name\">{n}</label><input id=\"display_name\" name=\"display_name\" maxlength=\"64\" autocomplete=\"name\" required value=\"{nv}\">\
+         <label for=\"email\">{e}</label><input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username\" required value=\"{ev}\">\
+         <label for=\"password\">{pw}</label><input id=\"password\" name=\"password\" type=\"password\" minlength=\"10\" maxlength=\"1024\" autocomplete=\"new-password\" required>\
+         <button type=\"submit\" class=\"primary\">{go}</button></form>\
+         <p class=\"aside\">{have} <a href=\"/signin?next={nq}\">{signin}</a></p>",
+        title = tr(lang, "Create a Raye account", "Créer un compte Raye"),
+        lead = tr(lang, "One account for Raye Linux, its website and Raye Community.", "Un compte pour Raye Linux, son site et Raye Community."),
+        err = error.map(alert).unwrap_or_default(),
+        next = escape(next),
+        n = tr(lang, "Name", "Nom"),
+        nv = escape(name),
+        e = tr(lang, "Email", "Adresse e-mail"),
+        ev = escape(email),
+        pw = tr(lang, "Password (10 characters or more)", "Mot de passe (10 caractères ou plus)"),
+        go = tr(lang, "Create the account", "Créer le compte"),
+        have = tr(lang, "Already have an account?", "Vous avez déjà un compte ?"),
+        nq = escape(&crate::pages::urlencode(next)),
+        signin = tr(lang, "Sign in", "Se connecter"),
+    );
+    plain(app, lang, None, tr(lang, "Create an account", "Créer un compte"), &body, status)
+}
+
+#[derive(Deserialize)]
+pub struct SignUpForm {
+    #[serde(default)]
+    email: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    display_name: String,
+    #[serde(default)]
+    next: String,
+    #[serde(default)]
+    ts: i64,
+    #[serde(default)]
+    mac: String,
+}
+
+/// `POST /signup`
+pub async fn signup_submit(State(app): State<Shared>, lang: Lang, ClientIp(ip): ClientIp, Form(f): Form<SignUpForm>) -> Response {
+    let next = if next_ok(&f.next) { f.next.clone() } else { "/account".into() };
+    let again = |m: &str, status| signup_form(&app, lang, &next, f.email.trim(), f.display_name.trim(), Some(m), status);
+    if !form_mac_ok(&app, "signup", "", f.ts, &f.next, &f.mac) {
+        return again(tr(lang, "This page was open too long. Try again.", "Cette page est restée ouverte trop longtemps. Réessayez."), StatusCode::BAD_REQUEST);
+    }
+    if !app.limits.take("signup-ip", &ip.to_string(), ratelimit::SIGN_UP_IP) {
+        return again(tr(lang, "Too many tries. Wait a few minutes and try again.", "Trop de tentatives. Attendez quelques minutes, puis réessayez."), StatusCode::TOO_MANY_REQUESTS);
+    }
+    let Some(email) = crate::oauth::normalize_email(&f.email) else {
+        return again(tr(lang, "Enter a valid email address.", "Entrez une adresse e-mail valide."), StatusCode::BAD_REQUEST);
+    };
+    if !crate::oauth::display_name_ok(&f.display_name) {
+        return again(tr(lang, "Enter a name.", "Entrez un nom."), StatusCode::BAD_REQUEST);
+    }
+    if !crate::oauth::password_ok(&f.password) {
+        return again(tr(lang, "The password needs at least 10 characters.", "Le mot de passe doit faire au moins 10 caractères."), StatusCode::BAD_REQUEST);
+    }
+    // taken or free, the same page: the owner of the address learns the rest by email
+    if let Err(e) = crate::email::start_signup(&app, &email, &f.password, f.display_name.trim()).await {
+        return e.into_response();
+    }
+    let body = format!(
+        "<h1>{t}</h1><p class=\"lead\">{l}</p><p class=\"aside\"><a href=\"/signin?next={nq}\">{s}</a></p>",
+        t = tr(lang, "Check your email", "Vérifiez vos courriels"),
+        l = tr(lang, "If this address can be used, a letter with a link to confirm it is on its way. Open it, then sign in.",
+               "Si cette adresse peut être utilisée, un courriel avec un lien de confirmation est en route. Ouvrez-le, puis connectez-vous."),
+        nq = escape(&crate::pages::urlencode(&next)),
+        s = tr(lang, "Sign in", "Se connecter"),
+    );
+    plain(&app, lang, None, tr(lang, "Check your email", "Vérifiez vos courriels"), &body, StatusCode::OK)
 }

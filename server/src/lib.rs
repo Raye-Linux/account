@@ -162,6 +162,7 @@ pub fn router(state: Shared) -> Router {
         .route("/", get(web::home))
         .route("/lang/{code}", get(web::set_lang))
         .route("/signin", get(web::signin_page).post(web::signin_submit))
+        .route("/signup", get(web::signup_page).post(web::signup_submit))
         .route("/signin/passkey/{kind}", post(web::passkey_auth_start))
         .route("/signin/passkey/finish", post(web::passkey_signin_finish))
         .route("/reset-password/passkey", post(web::passkey_reset_finish))
