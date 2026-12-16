@@ -171,6 +171,22 @@ impl CommunityIssuer {
         badges: &[String],
         avatar_etag: Option<&str>,
     ) -> String {
+        self.ticket_full(account, name, state, now, role, badges, avatar_etag, None, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn ticket_full(
+        &self,
+        account: Uuid,
+        name: &str,
+        state: &str,
+        now: i64,
+        role: &str,
+        badges: &[String],
+        avatar_etag: Option<&str>,
+        email: Option<&str>,
+        raye_os: Option<&RayeOsSummary>,
+    ) -> String {
         let mut payload = serde_json::json!({
             "aud": self.aud,
             "sub": account,
@@ -188,10 +204,28 @@ impl CommunityIssuer {
                 payload["avatar_token"] = serde_json::Value::String(self.avatar_token(account, etag, now));
             }
         }
+        if self.aud == SITE_AUDIENCE {
+            if let Some(addr) = email {
+                payload["email"] = serde_json::Value::String(addr.to_owned());
+            }
+            if let Some(os) = raye_os {
+                payload["raye_os"] = serde_json::json!(os);
+            }
+        }
         let body = URL_SAFE_NO_PAD.encode(payload.to_string());
         let sig = self.key.sign(format!("{}{body}", self.prefix).as_bytes());
         format!("rc1.{body}.{}", URL_SAFE_NO_PAD.encode(sig.to_bytes()))
     }
+}
+
+/// Compact Raye Linux usage summary from the existing `devices` table (zero
+/// trackers): how many Raye PCs are synced, when the latest synced, and its
+/// reported `raye_version`.
+#[derive(Clone, Debug, Serialize)]
+pub struct RayeOsSummary {
+    pub devices: i64,
+    pub last_seen: Option<i64>,
+    pub version: Option<String>,
 }
 
 /// The same rule as the OAuth state: it lands in a URL.
@@ -217,6 +251,8 @@ fn state_ok(s: &str) -> bool {
 pub struct TicketQuery {
     state: Option<String>,
     prompt: Option<String>,
+    screen: Option<String>,
+    email: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -360,7 +396,19 @@ async fn hand_off(app: Shared, issuer: Option<CommunityIssuer>, here: &str, Mayb
             h.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
             return res;
         }
-        return Redirect::to(&format!("/signin?next={here}")).into_response();
+        let base = if q.screen.as_deref() == Some("signup")
+            && (here == "/account/site/ticket" || here == "/account/community/ticket")
+        {
+            "/signup"
+        } else {
+            "/signin"
+        };
+        let mut location = format!("{base}?next={}", crate::pages::urlencode(here));
+        if let Some(email) = q.email.as_deref().and_then(crate::oauth::normalize_email) {
+            location.push_str("&email=");
+            location.push_str(&crate::pages::urlencode(&email));
+        }
+        return Redirect::to(&location).into_response();
     };
     let to = match q.state.filter(|s| state_ok(s)) {
         // Back from the sign-in page, or a hand-made link: start over on the
@@ -379,7 +427,29 @@ async fn hand_off(app: Shared, issuer: Option<CommunityIssuer>, here: &str, Mayb
                 Ok(v) => v.flatten(),
                 Err(e) => return crate::error::Error::from(e).into_response(),
             };
-            let t = issuer.ticket_with_avatar(
+            let raye_os = if issuer.aud == SITE_AUDIENCE {
+                let row: std::result::Result<(i64, Option<OffsetDateTime>, Option<String>), _> = sqlx::query_as(
+                    "SELECT count(*)::bigint,
+                            max(last_seen_at),
+                            (SELECT raye_version FROM devices WHERE account_id = $1 ORDER BY last_seen_at DESC LIMIT 1)
+                       FROM devices
+                      WHERE account_id = $1",
+                )
+                .bind(w.account_id)
+                .fetch_one(&app.db)
+                .await;
+                match row {
+                    Ok((devices, last_seen, version)) => Some(RayeOsSummary {
+                        devices,
+                        last_seen: last_seen.map(|t| t.unix_timestamp()),
+                        version,
+                    }),
+                    Err(e) => return crate::error::Error::from(e).into_response(),
+                }
+            } else {
+                None
+            };
+            let t = issuer.ticket_full(
                 w.account_id,
                 &w.name,
                 &state,
@@ -387,6 +457,8 @@ async fn hand_off(app: Shared, issuer: Option<CommunityIssuer>, here: &str, Mayb
                 &w.role,
                 &badges,
                 avatar_etag.as_deref(),
+                (issuer.aud == SITE_AUDIENCE).then_some(w.email.as_str()),
+                raye_os.as_ref(),
             );
             format!("{}{}#ticket={t}", issuer.url, issuer.callback)
         }
@@ -459,6 +531,25 @@ mod tests {
         let p: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
         assert_eq!(p["aud"], SITE_AUDIENCE);
         assert_eq!(i.callback, "/api/site/auth/callback");
+    }
+
+    #[test]
+    fn a_site_ticket_carries_email_and_raye_os_only_for_site_audience() {
+        let site = CommunityIssuer::site_from_env(Some(URL_SAFE_NO_PAD.encode([7u8; 32])), Some("https://rayelinux.com".into()))
+            .unwrap()
+            .unwrap();
+        let os = RayeOsSummary { devices: 2, last_seen: Some(1_797_000_000), version: Some("1.0.26".into()) };
+        let t = site.ticket_full(Uuid::new_v4(), "Ana", "state-0123456789abcdef", 1000, "member", &[], None, Some("ana@example.com"), Some(&os));
+        let p: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(t.split('.').nth(1).unwrap()).unwrap()).unwrap();
+        assert_eq!(p["email"], "ana@example.com");
+        assert_eq!(p["raye_os"]["devices"], 2);
+        assert_eq!(p["raye_os"]["version"], "1.0.26");
+
+        let comm = issuer();
+        let tc = comm.ticket_full(Uuid::new_v4(), "Ana", "state-0123456789abcdef", 1000, "member", &[], None, Some("ana@example.com"), Some(&os));
+        let pc: serde_json::Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(tc.split('.').nth(1).unwrap()).unwrap()).unwrap();
+        assert!(pc.get("email").is_none(), "community ticket must not carry email");
+        assert!(pc.get("raye_os").is_none(), "community ticket must not carry raye_os");
     }
 
     #[test]

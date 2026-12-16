@@ -129,7 +129,7 @@ fn set_cookie(app: &Shared, res: &mut Response, token: Option<&str>) {
 }
 
 /// Where a sign-in may send the visitor back to: a page of this site.
-fn next_ok(n: &str) -> bool {
+pub(crate) fn next_ok(n: &str) -> bool {
     n.starts_with("/account") && n.len() < 200 && n.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-_".contains(&b))
 }
 
@@ -348,6 +348,7 @@ fn form_mac_ok(app: &Shared, kind: &str, account: &str, ts: i64, next: &str, mac
 #[derive(Deserialize)]
 pub struct SignInQuery {
     next: Option<String>,
+    email: Option<String>,
 }
 
 pub async fn signin_page(State(app): State<Shared>, lang: Lang, MaybeWeb(who): MaybeWeb, Query(q): Query<SignInQuery>) -> Response {
@@ -355,17 +356,30 @@ pub async fn signin_page(State(app): State<Shared>, lang: Lang, MaybeWeb(who): M
     if who.as_ref().is_some_and(|w| w.recent) {
         return back(&next);
     }
-    signin_form(&app, lang, &next, None, StatusCode::OK)
+    let prefill = q.email.as_deref().and_then(crate::oauth::normalize_email).unwrap_or_default();
+    signin_step_prefill(&app, lang, &next, "", &prefill, None, StatusCode::OK)
 }
 
 fn signin_form(app: &Shared, lang: Lang, next: &str, error: Option<&str>, status: StatusCode) -> Response {
-    signin_step(app, lang, next, "", error, status)
+    signin_step_prefill(app, lang, next, "", "", error, status)
 }
 
 /// Two steps, the address then the password. `email` empty: the first step.
 /// The second is shown for any well-formed address without a lookup, so it
 /// tells nobody whether an account exists.
 fn signin_step(app: &Shared, lang: Lang, next: &str, email: &str, error: Option<&str>, status: StatusCode) -> Response {
+    signin_step_prefill(app, lang, next, email, "", error, status)
+}
+
+fn signin_step_prefill(
+    app: &Shared,
+    lang: Lang,
+    next: &str,
+    email: &str,
+    prefill: &str,
+    error: Option<&str>,
+    status: StatusCode,
+) -> Response {
     let ts = OffsetDateTime::now_utc().unix_timestamp();
     let mac = form_mac(app, "signin", "", ts, next);
     let password_step = crate::oauth::normalize_email(email).is_some();
@@ -383,8 +397,9 @@ fn signin_step(app: &Shared, lang: Lang, next: &str, email: &str, error: Option<
     } else {
         format!(
             "<input type=\"hidden\" name=\"action\" value=\"email\">\
-             <label for=\"email\">{e}</label><input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username webauthn\" required autofocus>",
+             <label for=\"email\">{e}</label><input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username webauthn\" value=\"{ev}\" required autofocus>",
             e = tr(lang, "Email", "Adresse e-mail"),
+            ev = escape(prefill),
         )
     };
     let body = format!(
@@ -1503,7 +1518,8 @@ mod tests {
 /// and the same answer whether the address is free or taken.
 pub async fn signup_page(State(app): State<Shared>, lang: Lang, Query(q): Query<SignInQuery>) -> Response {
     let next = q.next.filter(|n| next_ok(n)).unwrap_or_else(|| "/account".into());
-    signup_form(&app, lang, &next, "", "", None, StatusCode::OK)
+    let prefill = q.email.as_deref().and_then(crate::oauth::normalize_email).unwrap_or_default();
+    signup_form(&app, lang, &next, &prefill, "", None, StatusCode::OK)
 }
 
 fn signup_form(app: &Shared, lang: Lang, next: &str, email: &str, name: &str, error: Option<&str>, status: StatusCode) -> Response {
@@ -1572,7 +1588,7 @@ pub async fn signup_submit(State(app): State<Shared>, lang: Lang, ClientIp(ip): 
         return again(tr(lang, "The password needs at least 10 characters.", "Le mot de passe doit faire au moins 10 caractères."), StatusCode::BAD_REQUEST);
     }
     // taken or free, the same page: the owner of the address learns the rest by email
-    if let Err(e) = crate::email::start_signup(&app, &email, &f.password, f.display_name.trim()).await {
+    if let Err(e) = crate::email::start_signup_with_next(&app, &email, &f.password, f.display_name.trim(), Some(&next)).await {
         return e.into_response();
     }
     let body = format!(

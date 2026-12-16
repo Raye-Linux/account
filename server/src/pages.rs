@@ -490,16 +490,21 @@ pub fn notice(app: &Shared, lang: Lang, m: Msg, status: StatusCode) -> Response 
 /// Mail scanners and link previewers fetch every URL in a message. If the GET
 /// confirmed the address it would also spend the token, and the person who
 /// was written to would arrive at a link that no longer works.
-pub fn confirm_button(app: &Shared, lang: Lang, token: &str) -> Response {
+pub fn confirm_button(app: &Shared, lang: Lang, token: &str, next: Option<&str>) -> Response {
     let w = words(lang);
+    let next_field = match next {
+        Some(n) => format!("<input type=\"hidden\" name=\"next\" value=\"{}\">", escape(n)),
+        None => String::new(),
+    };
     let body = format!(
         "<h1>{}</h1><p class=\"lead\">{}</p>\
          <form method=\"post\" action=\"/verify-email\">\
-         <input type=\"hidden\" name=\"token\" value=\"{}\">\
+         <input type=\"hidden\" name=\"token\" value=\"{}\">{}\
          <button type=\"submit\">{}</button></form>",
         w.verify_title,
         w.verify_lead,
         escape(token),
+        next_field,
         w.verify_submit
     );
     page(app, lang, w.verify_title, &body, StatusCode::OK)

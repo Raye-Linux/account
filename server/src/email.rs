@@ -80,6 +80,16 @@ pub enum SignUp {
 /// same time as a free one. A taken address gets a letter too, pointing its
 /// owner at the reset page; nothing on the screen tells the two apart.
 pub async fn start_signup(app: &Shared, email: &str, password: &str, name: &str) -> Result<SignUp> {
+    start_signup_with_next(app, email, password, name, None).await
+}
+
+pub async fn start_signup_with_next(
+    app: &Shared,
+    email: &str,
+    password: &str,
+    name: &str,
+    next: Option<&str>,
+) -> Result<SignUp> {
     // Before the hash: this bucket is spent the same way for a free and a
     // taken address, so it says nothing, and a throttled try costs no Argon2.
     if !app.limits.take("signup-email", email, ratelimit::MAIL_PER_ACCOUNT) {
@@ -112,7 +122,12 @@ pub async fn start_signup(app: &Shared, email: &str, password: &str, name: &str)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    app.post(email, mail::confirm_signup_letter(&app.link("/verify-email", &token)));
+    let mut link = app.link("/verify-email", &token);
+    if let Some(n) = next.filter(|n| crate::web::next_ok(n) && *n != "/account") {
+        link.push_str("&next=");
+        link.push_str(&crate::pages::urlencode(n));
+    }
+    app.post(email, mail::confirm_signup_letter(&link));
     Ok(SignUp::LetterSent)
 }
 
@@ -248,6 +263,8 @@ pub async fn send_verification(State(app): State<Shared>, auth: AuthDevice) -> R
 #[derive(Deserialize)]
 pub struct TokenBody {
     token: String,
+    #[serde(default)]
+    next: Option<String>,
 }
 
 /// `POST /v1/me/email/verify`: the desktop pasting the token it was given.
@@ -268,6 +285,7 @@ pub async fn verify_from_api(
 #[derive(Deserialize)]
 pub struct TokenQuery {
     token: Option<String>,
+    next: Option<String>,
 }
 
 /// `GET /verify-email?token=…`: shows a button, changes nothing.
@@ -275,8 +293,9 @@ pub struct TokenQuery {
 /// Confirming on the GET would let a mail scanner that fetches links -- which
 /// many do -- spend the token before the person ever sees it.
 pub async fn verify_page(lang: Lang, State(app): State<Shared>, Query(q): Query<TokenQuery>) -> Response {
+    let next = q.next.as_deref().filter(|n| crate::web::next_ok(n) && *n != "/account");
     match q.token.filter(|t| token_shaped(t)) {
-        Some(t) => pages::confirm_button(&app, lang, &t),
+        Some(t) => pages::confirm_button(&app, lang, &t, next),
         None => pages::notice(&app, lang, Msg::VerifyBad, StatusCode::BAD_REQUEST),
     }
 }
@@ -285,13 +304,19 @@ pub async fn verify_page(lang: Lang, State(app): State<Shared>, Query(q): Query<
 pub async fn verify_submit(
     lang: Lang,
     State(app): State<Shared>,
+    crate::web::MaybeWeb(old): crate::web::MaybeWeb,
     axum::Form(f): axum::Form<TokenBody>,
 ) -> Response {
     if !token_shaped(&f.token) {
         return pages::notice(&app, lang, Msg::VerifyBad, StatusCode::BAD_REQUEST);
     }
     match redeem_signup(&app.db, &f.token).await {
-        Ok(Some(Ok(_))) => return pages::notice(&app, lang, Msg::SignUpDone, StatusCode::OK),
+        Ok(Some(Ok(account_id))) => {
+            if let Some(next) = f.next.as_deref().filter(|n| crate::web::next_ok(n) && *n != "/account") {
+                return crate::web::finish(&app, account_id, old, next).await;
+            }
+            return pages::notice(&app, lang, Msg::SignUpDone, StatusCode::OK);
+        }
         Ok(Some(Err(r))) => {
             r.log("signup");
             return pages::notice(&app, lang, Msg::VerifyBad, StatusCode::BAD_REQUEST);
