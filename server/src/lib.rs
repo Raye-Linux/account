@@ -5,6 +5,7 @@ mod devices;
 mod email;
 mod emailcode;
 mod error;
+mod internal;
 pub mod invite;
 pub mod mail;
 mod me;
@@ -142,6 +143,8 @@ pub fn router(state: Shared) -> Router {
         .route("/v1/store/library", get(store::library))
         .route("/v1/community/ticket", post(community::api_ticket))
         .route("/v1/community/avatar", get(community::avatar).options(community::avatar_preflight))
+        .route("/internal/account-check", post(internal::account_check))
+        .route("/internal/account-status/{id}", get(internal::account_status))
         .route(
             "/v1/store/library/{app_id}",
             put(store::add_to_library).delete(store::remove_from_library),

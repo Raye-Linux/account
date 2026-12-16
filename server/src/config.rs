@@ -1,8 +1,31 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 
 use crate::mail::Mailer;
 use crate::community::CommunityIssuer;
 use crate::otp::SecretKey;
+
+/// Bearer secret for lab-only internal routes. Redacted in Debug so it never
+/// reaches a log file.
+#[derive(Clone)]
+pub struct InternalToken(String);
+
+impl InternalToken {
+    pub fn parse(raw: &str) -> Option<Self> {
+        let s = raw.trim();
+        (s.len() >= 32 && s.is_ascii() && !s.bytes().any(|b| b.is_ascii_whitespace()))
+            .then(|| Self(s.to_owned()))
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        self.0.as_bytes()
+    }
+}
+
+impl std::fmt::Debug for InternalToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("InternalToken(<redacted>)")
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -36,6 +59,11 @@ pub struct Config {
     pub staff: Option<CommunityIssuer>,
     /// rayelinux.com sign-in, for the reviews
     pub site: Option<CommunityIssuer>,
+    /// Bearer secret for lab-only `/internal/*` routes (e.g. rayelinux.com).
+    /// None means internal routes answer 404.
+    pub internal_token: Option<InternalToken>,
+    /// Direct peer IPs allowed to call `/internal/*` (never via CF-Connecting-IP).
+    pub internal_ips: Vec<IpAddr>,
 }
 
 /// Plain http only on the loopback, the same rule the desktop client applies
@@ -92,10 +120,28 @@ impl Config {
         let community = CommunityIssuer::from_env(var("RAYE_ACCOUNT_COMMUNITY_KEY"), var("RAYE_ACCOUNT_COMMUNITY_URL"))?;
         let staff = CommunityIssuer::staff_from_env(var("RAYE_ACCOUNT_STAFF_KEY"), var("RAYE_ACCOUNT_STAFF_URL"))?;
         let site = CommunityIssuer::site_from_env(var("RAYE_ACCOUNT_SITE_KEY"), var("RAYE_ACCOUNT_SITE_URL"))?;
+        let internal_token = match var("RAYE_ACCOUNT_INTERNAL_TOKEN") {
+            Some(t) => Some(
+                InternalToken::parse(&t)
+                    .ok_or("RAYE_ACCOUNT_INTERNAL_TOKEN: want at least 32 non-whitespace ASCII bytes")?,
+            ),
+            None => None,
+        };
+        let internal_ips = match var("RAYE_ACCOUNT_INTERNAL_IPS") {
+            Some(raw) => raw
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.parse::<IpAddr>().map_err(|e| format!("RAYE_ACCOUNT_INTERNAL_IPS ({s}): {e}")))
+                .collect::<Result<Vec<_>, _>>()?,
+            None => default_internal_ips(),
+        };
         Ok(Config {
             community,
             staff,
             site,
+            internal_token,
+            internal_ips,
             database_url,
             listen,
             trust_proxy: flag("RAYE_ACCOUNT_TRUST_PROXY"),
@@ -126,6 +172,8 @@ impl Config {
             community: None,
             staff: None,
             site: None,
+            internal_token: None,
+            internal_ips: default_internal_ips(),
         }
     }
 
@@ -133,6 +181,14 @@ impl Config {
     pub fn test() -> Config {
         Config::defaults(String::new())
     }
+}
+
+fn default_internal_ips() -> Vec<IpAddr> {
+    vec![
+        "127.0.0.1".parse().unwrap(),
+        "::1".parse().unwrap(),
+        "192.168.8.201".parse().unwrap(),
+    ]
 }
 
 #[cfg(test)]
@@ -162,5 +218,14 @@ mod tests {
         // alone is no good as a needle: "database_url" contains it.)
         assert!(!shown.contains("171, 171"), "the bytes themselves: {shown}");
         assert!(!shown.contains("abababab"), "nor in hex: {shown}");
+    }
+
+    #[test]
+    fn the_config_debug_does_not_print_the_internal_token() {
+        let mut c = Config::defaults("postgres://x".into());
+        c.internal_token = InternalToken::parse("super-secret-internal-token-0123456789");
+        let shown = format!("{c:?}");
+        assert!(shown.contains("InternalToken(<redacted>)"), "{shown}");
+        assert!(!shown.contains("super-secret"), "{shown}");
     }
 }
