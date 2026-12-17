@@ -5,7 +5,7 @@
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::{Algorithm, Argon2, Params, Version};
 use axum::extract::{Query, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Form, Json};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -238,6 +238,7 @@ pub async fn authorize_submit(
     State(app): State<Shared>,
     ClientIp(ip): ClientIp,
     lang: Lang,
+    headers: HeaderMap,
     Form(f): Form<SubmitForm>,
 ) -> Response {
     // The second stage first, and the order is the point: the two screens
@@ -256,6 +257,25 @@ pub async fn authorize_submit(
     };
     if !redirect_ok(&flow.redirect_uri) || !state_ok(&flow.state) {
         return pages::problem(&app, lang, Msg::BadLink);
+    }
+    if f.action == "signup-resend" {
+        if !app.limits.take("signup-ip", &ip.to_string(), ratelimit::SIGN_UP_IP) {
+            return pages::problem(&app, lang, Msg::TooMany);
+        }
+        let Some(email) = crate::email::read_resend_cookie(&app, &headers, "signup") else {
+            return pages::problem(&app, lang, Msg::Expired);
+        };
+        return match crate::email::resend_signup(&app, &email, None).await {
+            Ok(true) => {
+                let wait = app.limits.mail_resend_wait("signup", &email, false);
+                pages::signup_sent(&app, lang, &flow, wait, Some(Msg::LinkResent), StatusCode::OK)
+            }
+            Ok(false) => {
+                let wait = app.limits.mail_resend_wait("signup", &email, false);
+                pages::signup_sent(&app, lang, &flow, wait, None, StatusCode::TOO_MANY_REQUESTS)
+            }
+            Err(e) => e.into_response(),
+        };
     }
     let signup = f.action == "signup";
     let screen = if signup { Screen::SignUp } else { Screen::SignIn };
@@ -294,7 +314,15 @@ pub async fn authorize_submit(
         // Taken or free, the answer is this page: whoever owns the address
         // learns the rest from their mailbox.
         return match crate::email::start_signup(&app, &email, &f.password, f.display_name.trim()).await {
-            Ok(_) => pages::signup_sent(&app, lang, &flow),
+            Ok(_) => {
+                let wait = app
+                    .limits
+                    .mail_resend_wait("signup", &email, false)
+                    .or(Some(ratelimit::EmailCodeWait::Cooldown(ratelimit::MAIL_RESEND_COOLDOWN_SECS)));
+                let mut res = pages::signup_sent(&app, lang, &flow, wait, None, StatusCode::OK);
+                crate::email::set_resend_cookie(&app, &mut res, "signup", &email);
+                res
+            }
             Err(e) => e.into_response(),
         };
     } else {
@@ -302,7 +330,7 @@ pub async fn authorize_submit(
             return again(Msg::TooMany, StatusCode::TOO_MANY_REQUESTS);
         }
         match sign_in(&app, &email, &f.password).await {
-            Ok(Some(id)) => {
+            Ok(SignInOutcome::Verified(id)) => {
                 match crate::twofactor::is_on(&app, id).await {
                     Ok(true) => {
                         // The password was right. Nothing else happens until a
@@ -366,7 +394,11 @@ pub async fn authorize_submit(
                     Err(e) => return e.into_response(),
                 }
             }
-            Ok(None) => {
+            Ok(SignInOutcome::PendingConfirmation) => {
+                app.limits.take("signin-account", &email, ratelimit::SIGN_IN_ACCOUNT);
+                return again(Msg::EmailNotConfirmed, StatusCode::UNAUTHORIZED);
+            }
+            Ok(SignInOutcome::Invalid) => {
                 app.limits.take("signin-account", &email, ratelimit::SIGN_IN_ACCOUNT);
                 return again(Msg::WrongPassword, StatusCode::UNAUTHORIZED);
             }
@@ -511,20 +543,43 @@ async fn email_code_stage(app: &Shared, lang: Lang, ip: std::net::IpAddr, f: &Su
     }
 }
 
-pub(crate) async fn sign_in(app: &Shared, email: &str, password: &str) -> Result<Option<Uuid>> {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SignInOutcome {
+    Verified(Uuid),
+    PendingConfirmation,
+    Invalid,
+}
+
+pub(crate) async fn sign_in(app: &Shared, email: &str, password: &str) -> Result<SignInOutcome> {
     let row: Option<(Uuid, String)> =
         sqlx::query_as("SELECT id, password_hash FROM accounts WHERE email = $1 AND email_verified AND suspended_at IS NULL")
             .bind(email)
             .fetch_optional(&app.db)
             .await?;
-    // An unknown email still costs one hash, so the answer takes as long
-    // as for a wrong password and does not tell who has an account.
-    let (id, stored) = match row {
-        Some((id, h)) => (Some(id), h),
-        None => (None, app.dummy_hash.clone()),
+    if let Some((id, stored)) = row {
+        let ok = check_password(app, password.to_owned(), stored).await?;
+        return Ok(if ok { SignInOutcome::Verified(id) } else { SignInOutcome::Invalid });
+    }
+    // No verified account yet. Check the newest non-expired pending sign-up so
+    // the person who just signed up with this exact password learns they still
+    // need to confirm their email, while anyone who does not know the password
+    // sees the exact same answer and timing (always one Argon2 check).
+    let pending: Option<(String,)> = sqlx::query_as(
+        "SELECT password_hash FROM pending_signups WHERE email = $1 AND expires_at > now() ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(email)
+    .fetch_optional(&app.db)
+    .await?;
+    let (has_pending, stored) = match pending {
+        Some((h,)) => (true, h),
+        None => (false, app.dummy_hash.clone()),
     };
     let ok = check_password(app, password.to_owned(), stored).await?;
-    Ok(if ok { id } else { None })
+    Ok(if has_pending && ok {
+        SignInOutcome::PendingConfirmation
+    } else {
+        SignInOutcome::Invalid
+    })
 }
 
 async fn new_code(app: &Shared, account_id: Uuid, flow: &Flow) -> Result<String> {

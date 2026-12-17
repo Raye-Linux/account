@@ -20,7 +20,11 @@
 //! whose address was never confirmed.
 
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
@@ -95,6 +99,7 @@ pub async fn start_signup_with_next(
     if !app.limits.take("signup-email", email, ratelimit::MAIL_PER_ACCOUNT) {
         return Ok(SignUp::Throttled);
     }
+    app.limits.record_mail_send("signup", email);
     let hash = crate::oauth::new_hash(app, password.to_owned()).await?;
     // An account whose address was never confirmed (made before sign-ups
     // needed it) does not hold the address either.
@@ -122,13 +127,118 @@ pub async fn start_signup_with_next(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    let mut link = app.link("/verify-email", &token);
+    app.post(email, mail::confirm_signup_letter(&confirm_link(app, &token, next)));
+    Ok(SignUp::LetterSent)
+}
+
+/// The confirmation link, with the page to return to when it is not the
+/// account page itself.
+fn confirm_link(app: &Shared, token: &str, next: Option<&str>) -> String {
+    let mut link = app.link("/verify-email", token);
     if let Some(n) = next.filter(|n| crate::web::next_ok(n) && *n != "/account") {
         link.push_str("&next=");
         link.push_str(&crate::pages::urlencode(n));
     }
-    app.post(email, mail::confirm_signup_letter(&link));
-    Ok(SignUp::LetterSent)
+    link
+}
+
+const RESEND_COOKIE_TTL_SECS: i64 = 30 * 60;
+
+fn resend_cookie_name(app: &Shared) -> &'static str {
+    if app.config.https { "__Host-raye_resend" } else { "raye_resend" }
+}
+
+fn resend_mac(app: &Shared, kind: &str, ts: i64, email: &str) -> String {
+    let mut m = Hmac::<Sha256>::new_from_slice(&app.form_key).expect("hmac");
+    for part in ["resend", kind, &ts.to_string(), email] {
+        m.update(part.as_bytes());
+        m.update(&[0]);
+    }
+    URL_SAFE_NO_PAD.encode(m.finalize().into_bytes())
+}
+
+/// Stores an HMAC-signed `HttpOnly` cookie remembering the target address for
+/// the resend button without echoing the address into the HTML page.
+pub(crate) fn set_resend_cookie(app: &Shared, res: &mut Response, kind: &str, email: &str) {
+    let ts = OffsetDateTime::now_utc().unix_timestamp();
+    let enc = URL_SAFE_NO_PAD.encode(email.as_bytes());
+    let mac = resend_mac(app, kind, ts, email);
+    let val = format!(
+        "{name}={kind}.{ts}.{enc}.{mac}; Path=/; HttpOnly; SameSite=Lax; Max-Age={RESEND_COOKIE_TTL_SECS}{secure}",
+        name = resend_cookie_name(app),
+        secure = if app.config.https { "; Secure" } else { "" },
+    );
+    if let Ok(hv) = HeaderValue::from_str(&val) {
+        res.headers_mut().append(header::SET_COOKIE, hv);
+    }
+}
+
+pub(crate) fn read_resend_cookie(app: &Shared, headers: &HeaderMap, expect_kind: &str) -> Option<String> {
+    let name = resend_cookie_name(app);
+    let raw = headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find_map(|v| v.split(';').filter_map(|p| p.trim().split_once('=')).find(|(k, _)| *k == name).map(|(_, val)| val))?;
+    let mut parts = raw.split('.');
+    let (kind, ts_s, enc, mac) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || kind != expect_kind {
+        return None;
+    }
+    let ts: i64 = ts_s.parse().ok()?;
+    let age = OffsetDateTime::now_utc().unix_timestamp() - ts;
+    if !(0..=RESEND_COOKIE_TTL_SECS).contains(&age) {
+        return None;
+    }
+    let bytes = URL_SAFE_NO_PAD.decode(enc).ok()?;
+    let email = String::from_utf8(bytes).ok()?;
+    let expected = resend_mac(app, kind, ts, &email);
+    if !raye_account_common::ct_eq(mac.as_bytes(), expected.as_bytes()) {
+        return None;
+    }
+    Some(email)
+}
+
+/// Resends a sign-up confirmation email (or already-registered notice) while
+/// enforcing the 60 s cooldown and 5 sends / 24 h cap.
+pub async fn resend_signup(app: &Shared, email: &str, next: Option<&str>) -> Result<bool> {
+    if app.limits.mail_resend_wait("signup", email, true).is_some() {
+        return Ok(false);
+    }
+    let taken: Option<(Uuid,)> = sqlx::query_as("SELECT id FROM accounts WHERE email = $1 AND email_verified")
+        .bind(email)
+        .fetch_optional(&app.db)
+        .await?;
+    if taken.is_some() {
+        let link = format!("{}/reset-password", app.config.base_url);
+        app.post(email, mail::already_registered_letter(&link));
+        return Ok(true);
+    }
+    let pending: Option<(String, String)> = sqlx::query_as(
+        "SELECT password_hash, display_name FROM pending_signups WHERE email = $1 AND expires_at > now() ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(email)
+    .fetch_optional(&app.db)
+    .await?;
+    if let Some((password_hash, name)) = pending {
+        let token = random_token();
+        let mut tx = app.db.begin().await?;
+        sqlx::query("DELETE FROM pending_signups WHERE expires_at < now()").execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO pending_signups (token_hash, email, password_hash, display_name, expires_at)
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(tokens::hash(&token))
+        .bind(email)
+        .bind(password_hash)
+        .bind(name)
+        .bind(OffsetDateTime::now_utc() + Duration::hours(VERIFY_TTL_HOURS))
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        app.post(email, mail::confirm_signup_letter(&confirm_link(app, &token, next)));
+    }
+    Ok(true)
 }
 
 /// Turns a confirmed sign-up into an account. `None` when the token is not
@@ -406,10 +516,12 @@ pub async fn reset_submit(
     lang: Lang,
     State(app): State<Shared>,
     ClientIp(ip): ClientIp,
+    headers: HeaderMap,
     axum::Form(f): axum::Form<ResetForm>,
 ) -> Response {
     match f.action.as_str() {
         "request" => request_reset(&app, lang, ip, &f.email).await,
+        "resend" => resend_reset(&app, lang, ip, &headers).await,
         "app" => reset_by_app(&app, lang, ip, &f.email, &f.code).await,
         "set" => set_password(&app, lang, ip, &f).await,
         _ => pages::notice(&app, lang, Msg::ResetBad, StatusCode::BAD_REQUEST),
@@ -419,28 +531,60 @@ pub async fn reset_submit(
 /// Always the same page. Whether the address has an account, and whether that
 /// account ever confirmed it, are exactly what this must not say.
 async fn request_reset(app: &Shared, lang: Lang, ip: std::net::IpAddr, raw: &str) -> Response {
-    let sent = pages::notice(app, lang, Msg::ResetSent, StatusCode::OK);
     if !app.limits.take("reset-ip", &ip.to_string(), ratelimit::RESET_IP) {
         return pages::notice(app, lang, Msg::TooMany, StatusCode::TOO_MANY_REQUESTS);
     }
+    let default_wait = Some(ratelimit::EmailCodeWait::Cooldown(ratelimit::MAIL_RESEND_COOLDOWN_SECS));
     let Some(email) = normalize_email(raw) else {
-        // Not even a well-formed address: say the same thing, so a probe
-        // cannot use the error page to sort real addresses from junk.
-        return sent;
+        // Not even a well-formed address: render the exact same page (with the
+        // same 60 s countdown) so a probe cannot sort real addresses from junk.
+        let mut res = pages::reset_sent(app, lang, default_wait, None, StatusCode::OK);
+        set_resend_cookie(app, &mut res, "reset", "");
+        return res;
     };
-    if !app.limits.take("reset-email", &email, ratelimit::MAIL_PER_ACCOUNT) {
-        return sent;
-    }
-    match issue_reset(app, &email).await {
-        Ok(Some(token)) => {
-            app.post(&email, mail::reset_password_letter(&app.link("/reset-password", &token)));
+    app.limits.record_mail_send("reset", &email);
+    let wait = app.limits.mail_resend_wait("reset", &email, false).or(default_wait);
+    if app.limits.take("reset-email", &email, ratelimit::MAIL_PER_ACCOUNT) {
+        match issue_reset(app, &email).await {
+            Ok(Some(token)) => {
+                app.post(&email, mail::reset_password_letter(&app.link("/reset-password", &token)));
+            }
+            // No account, or an address never confirmed (design section 6: reset
+            // is off until then). Nothing is sent, and nothing is said.
+            Ok(None) => tracing::debug!("reset asked for an address with no reset available"),
+            Err(e) => tracing::error!(?e, "reset token could not be issued"),
         }
-        // No account, or an address never confirmed (design section 6: reset
-        // is off until then). Nothing is sent, and nothing is said.
-        Ok(None) => tracing::debug!("reset asked for an address with no reset available"),
-        Err(e) => tracing::error!(?e, "reset token could not be issued"),
     }
-    sent
+    let mut res = pages::reset_sent(app, lang, wait, None, StatusCode::OK);
+    set_resend_cookie(app, &mut res, "reset", &email);
+    res
+}
+
+async fn resend_reset(app: &Shared, lang: Lang, ip: std::net::IpAddr, headers: &HeaderMap) -> Response {
+    if !app.limits.take("reset-ip", &ip.to_string(), ratelimit::RESET_IP) {
+        return pages::notice(app, lang, Msg::TooMany, StatusCode::TOO_MANY_REQUESTS);
+    }
+    let Some(email) = read_resend_cookie(app, headers, "reset") else {
+        return pages::notice(app, lang, Msg::Expired, StatusCode::BAD_REQUEST);
+    };
+    let key = if email.is_empty() { "__invalid__" } else { email.as_str() };
+    if let Some(wait) = app.limits.mail_resend_wait("reset", key, true) {
+        return pages::reset_sent(app, lang, Some(wait), None, StatusCode::TOO_MANY_REQUESTS);
+    }
+    if !email.is_empty() {
+        match issue_reset(app, &email).await {
+            Ok(Some(token)) => {
+                app.post(&email, mail::reset_password_letter(&app.link("/reset-password", &token)));
+            }
+            Ok(None) => tracing::debug!("reset resend asked for an address with no reset available"),
+            Err(e) => tracing::error!(?e, "reset token could not be issued on resend"),
+        }
+    }
+    let wait = app
+        .limits
+        .mail_resend_wait("reset", key, false)
+        .or(Some(ratelimit::EmailCodeWait::Cooldown(ratelimit::MAIL_RESEND_COOLDOWN_SECS)));
+    pages::reset_sent(app, lang, wait, Some(Msg::LinkResent), StatusCode::OK)
 }
 
 async fn issue_reset(app: &Shared, email: &str) -> Result<Option<String>> {

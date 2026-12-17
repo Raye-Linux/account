@@ -80,6 +80,8 @@ pub enum Msg {
     BadEmailCode,
     CodeResent,
     ResetAppBad,
+    EmailNotConfirmed,
+    LinkResent,
 }
 
 fn msg(lang: Lang, m: Msg) -> &'static str {
@@ -104,8 +106,8 @@ fn msg(lang: Lang, m: Msg) -> &'static str {
         (VerifyBad, Fr) => "Ce lien de confirmation ne fonctionne plus. Demandez-en un nouveau depuis les Réglages de votre PC.",
         (VerifyDone, En) => "Your email address is confirmed. You can close this tab.",
         (VerifyDone, Fr) => "Votre adresse e-mail est confirmée. Vous pouvez fermer cet onglet.",
-        (ResetSent, En) => "If there's a Raye account with that address, a link is on its way. It works once and lasts 30 minutes.",
-        (ResetSent, Fr) => "S'il existe un compte Raye avec cette adresse, un lien est en route. Il fonctionne une seule fois et expire dans 30 minutes.",
+        (ResetSent, En) => "If there's a Raye account with that address, a link is on its way from no-reply@rayelinux.com. It works once and lasts 30 minutes. Check your spam folder if you don't see it.",
+        (ResetSent, Fr) => "S'il existe un compte Raye avec cette adresse, un lien est en route depuis no-reply@rayelinux.com. Il fonctionne une seule fois et expire dans 30 minutes. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas.",
         (ResetBad, En) => "This link doesn't work any more. Ask for a new one.",
         (ResetBad, Fr) => "Ce lien ne fonctionne plus. Demandez-en un nouveau.",
         (ResetDone, En) => "Your password is changed. Every PC signed in to the account will ask you to sign in again.",
@@ -113,17 +115,21 @@ fn msg(lang: Lang, m: Msg) -> &'static str {
         (PasswordsDiffer, En) => "The two passwords are not the same.",
         (PasswordsDiffer, Fr) => "Les deux mots de passe ne sont pas identiques.",
         (BadCode, En) => "That code isn't right. Check your authenticator app, or use a recovery code.",
-        (SignUpSent, En) => "Check your email. Open the link we sent to finish creating your account: it works for 24 hours. Then come back here and sign in.",
-        (SignUpSent, Fr) => "Consultez vos e-mails. Ouvrez le lien envoyé pour terminer la création de votre compte : il fonctionne pendant 24 heures. Revenez ensuite ici pour vous connecter.",
+        (SignUpSent, En) => "Check your email. Open the link we sent from no-reply@rayelinux.com to finish creating your account: it works for 24 hours. Check your spam folder if you don't see it, then come back here and sign in.",
+        (SignUpSent, Fr) => "Consultez vos e-mails. Ouvrez le lien envoyé depuis no-reply@rayelinux.com pour terminer la création de votre compte : il fonctionne pendant 24 heures. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas, puis revenez ici pour vous connecter.",
         (SignUpDone, En) => "Your Raye account is ready. Go back to your PC and sign in.",
         (SignUpDone, Fr) => "Votre compte Raye est prêt. Retournez sur votre PC et connectez-vous.",
         (BadEmailCode, En) => "That code isn't right, or it has expired. Check the last email we sent, or send a new code.",
         (BadEmailCode, Fr) => "Ce code est incorrect ou a expiré. Vérifiez le dernier e-mail reçu, ou envoyez un nouveau code.",
-        (CodeResent, En) => "A new code is on its way. The previous one no longer works.",
-        (CodeResent, Fr) => "Un nouveau code est en route. Le précédent ne fonctionne plus.",
+        (CodeResent, En) => "A new code is on its way from no-reply@rayelinux.com. The previous one no longer works. Check your spam folder if you don't see it.",
+        (CodeResent, Fr) => "Un nouveau code est en route depuis no-reply@rayelinux.com. Le précédent ne fonctionne plus. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas.",
         (ResetAppBad, En) => "That didn't work. Check the address and the code from your authenticator app.",
         (ResetAppBad, Fr) => "Cela n'a pas fonctionné. Vérifiez l'adresse et le code de votre application d'authentification.",
         (BadCode, Fr) => "Ce code est incorrect. Vérifiez votre application d'authentification, ou utilisez un code de secours.",
+        (EmailNotConfirmed, En) => "Your email address isn't confirmed yet. Open the confirmation link sent from no-reply@rayelinux.com (check your spam folder if you don't see it), then sign in.",
+        (EmailNotConfirmed, Fr) => "Votre adresse e-mail n'est pas encore confirmée. Ouvrez le lien de confirmation envoyé depuis no-reply@rayelinux.com (pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas), puis connectez-vous.",
+        (LinkResent, En) => "A new email is on its way from no-reply@rayelinux.com. Check your spam folder if you don't see it.",
+        (LinkResent, Fr) => "Un nouvel e-mail est en route depuis no-reply@rayelinux.com. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas.",
     }
 }
 
@@ -360,9 +366,7 @@ pub fn sign_in(
         escape(&flow.csrf)
     );
     let switch_query = authorize_link(flow, if up { "signin" } else { "signup" });
-    let error_html = error
-        .map(|m| format!("<p class=\"error\" role=\"alert\">{}</p>", msg(lang, m)))
-        .unwrap_or_default();
+    let error_html = error.map(|m| error_line(lang, m)).unwrap_or_default();
     let name_field = if up {
         format!(
             "<label for=\"display_name\">{}</label>\
@@ -459,17 +463,60 @@ fn authorize_link(flow: &Flow, screen: &str) -> String {
     )
 }
 
-/// After a sign-up: the same words whether the address was free or taken.
-pub fn signup_sent(app: &Shared, lang: Lang, flow: &Flow) -> Response {
+/// After a sign-up: the same words whether the address was free or taken,
+/// with a rate-limited resend button (60 s cooldown, 5 sends / 24 h).
+pub fn signup_sent(
+    app: &Shared,
+    lang: Lang,
+    flow: &Flow,
+    wait: Option<crate::ratelimit::EmailCodeWait>,
+    note: Option<Msg>,
+    status: StatusCode,
+) -> Response {
     let w = words(lang);
+    let hidden = format!(
+        "<input type=\"hidden\" name=\"action\" value=\"signup-resend\">         <input type=\"hidden\" name=\"redirect_uri\" value=\"{}\">         <input type=\"hidden\" name=\"state\" value=\"{}\">         <input type=\"hidden\" name=\"code_challenge\" value=\"{}\">         <input type=\"hidden\" name=\"ts\" value=\"{}\">         <input type=\"hidden\" name=\"csrf\" value=\"{}\">",
+        escape(&flow.redirect_uri),
+        escape(&flow.state),
+        escape(&flow.code_challenge),
+        flow.ts,
+        escape(&flow.csrf)
+    );
+    let (resend, limit) = link_resend(lang, wait);
     let body = format!(
-        "<h1>{}</h1><p class=\"lead\">{}</p><p class=\"switch\"><a href=\"{}\">{}</a></p>",
+        "<h1>{}</h1><p class=\"lead\">{}</p>{}{}         <form method=\"post\" action=\"/oauth/authorize\" class=\"inline\">{}{}</form>         <p class=\"switch\"><a href=\"{}\">{}</a></p>",
         w.title_up,
         msg(lang, Msg::SignUpSent),
+        note.map(|m| error_line(lang, m)).unwrap_or_default(),
+        limit,
+        hidden,
+        resend,
         authorize_link(flow, "signin"),
         w.switch_to_in_link
     );
-    page(app, lang, w.title_up, &body, StatusCode::OK)
+    page_with(app, lang, w.title_up, &body, status, true, true)
+}
+
+/// After requesting a password reset: always the same words, with a
+/// rate-limited resend button (60 s cooldown, 5 sends / 24 h).
+pub fn reset_sent(
+    app: &Shared,
+    lang: Lang,
+    wait: Option<crate::ratelimit::EmailCodeWait>,
+    note: Option<Msg>,
+    status: StatusCode,
+) -> Response {
+    let w = words(lang);
+    let (resend, limit) = link_resend(lang, wait);
+    let body = format!(
+        "<h1>{}</h1><p class=\"lead\">{}</p>{}{}         <form method=\"post\" action=\"/reset-password\" class=\"inline\">         <input type=\"hidden\" name=\"action\" value=\"resend\">{}</form>",
+        w.reset_title,
+        msg(lang, Msg::ResetSent),
+        note.map(|m| error_line(lang, m)).unwrap_or_default(),
+        limit,
+        resend,
+    );
+    page_with(app, lang, w.reset_title, &body, status, true, false)
 }
 
 /// A page that only says something: a confirmed address, a sent link, a
@@ -688,18 +735,61 @@ pub(crate) fn email_resend(app: &Shared, lang: Lang, account: uuid::Uuid) -> (St
     (button, alert)
 }
 
+/// Resend button + cooldown countdown + 24 h cap notice for confirmation and
+/// password-reset emails (reuses `/static/account.js` countdown).
+pub(crate) fn link_resend(lang: Lang, wait: Option<crate::ratelimit::EmailCodeWait>) -> (String, String) {
+    use crate::ratelimit::EmailCodeWait::{Cooldown, Daily};
+
+    let (resend, cooldown) = match lang {
+        Lang::En => ("Resend email", "Resend available in {seconds} s"),
+        Lang::Fr => ("Renvoyer l'e-mail", "Nouvel envoi possible dans {seconds} s"),
+    };
+    let (seconds, label, alert, disabled) = match wait {
+        Some(Cooldown(seconds)) => (
+            seconds,
+            cooldown.replace("{seconds}", &seconds.to_string()),
+            String::new(),
+            " disabled",
+        ),
+        Some(Daily(seconds)) => {
+            let minutes = seconds.div_ceil(60);
+            let wait_str = if minutes >= 60 {
+                format!("{} h", minutes.div_ceil(60))
+            } else {
+                format!("{minutes} min")
+            };
+            let cap = crate::ratelimit::MAIL_RESEND_DAILY_CAP;
+            let message = match lang {
+                Lang::En => format!("Too many emails sent ({cap}/24 h). Try again in {wait_str}."),
+                Lang::Fr => format!("Trop d'e-mails envoyés ({cap}/24 h). Réessayez dans {wait_str}."),
+            };
+            (
+                seconds,
+                resend.to_owned(),
+                format!("<p class=\"error\" role=\"alert\" data-resend-limit>{message}</p>"),
+                " disabled",
+            )
+        }
+        None => (0, resend.to_owned(), String::new(), ""),
+    };
+    let button = format!(
+        "<button type=\"submit\" class=\"link\" data-resend-wait=\"{seconds}\" data-resend-label=\"{resend}\"          data-resend-cooldown=\"{cooldown}\"{disabled}>{label}</button>"
+    );
+    (button, alert)
+}
+
 /// The code sent by email, asked after the password.
 pub fn email_code_form(app: &Shared, lang: Lang, account: uuid::Uuid, stage: &Stage, note: Option<Msg>, status: StatusCode) -> Response {
     let (title, lead, label, submit) = match lang {
         Lang::En => (
             "Check your email",
-            "We sent a 6-digit code to the address of your Raye account. Enter it to finish signing in.",
+            "We sent a 6-digit code from no-reply@rayelinux.com to the address of your Raye account. Enter it to finish signing in. Check your spam folder if you don't see it.",
             "Code",
             "Sign in",
         ),
         Lang::Fr => (
             "Consultez vos e-mails",
-            "Un code à 6 chiffres a été envoyé à l'adresse de votre compte Raye. Entrez-le pour terminer la connexion.",
+            "Un code à 6 chiffres a été envoyé depuis no-reply@rayelinux.com à l'adresse de votre compte Raye. Entrez-le pour terminer la connexion. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas.",
             "Code",
             "Se connecter",
         ),
@@ -725,7 +815,10 @@ pub fn email_code_form(app: &Shared, lang: Lang, account: uuid::Uuid, stage: &St
 }
 
 fn error_line(lang: Lang, m: Msg) -> String {
-    format!("<p class=\"error\" role=\"alert\">{}</p>", msg(lang, m))
+    match m {
+        Msg::EmailNotConfirmed | Msg::LinkResent => format!("<p class=\"note\" role=\"status\">{}</p>", msg(lang, m)),
+        _ => format!("<p class=\"error\" role=\"alert\">{}</p>", msg(lang, m)),
+    }
 }
 
 pub fn urlencode(s: &str) -> String {

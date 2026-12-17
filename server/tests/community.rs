@@ -67,7 +67,7 @@ async fn a_signed_in_visitor_is_sent_back_with_a_ticket_for_their_account() {
     // Signed out: to the sign-in page, which comes back here.
     let (s, h) = get(&app, "/account/community/ticket?state=state-0123456789abcdef", "").await;
     assert_eq!(s, StatusCode::SEE_OTHER);
-    assert_eq!(location(&h), "/signin?next=/account/community/ticket");
+    assert_eq!(location(&h), "/signin?next=%2Faccount%2Fcommunity%2Fticket");
 
     let cookie = web_session(&app, "ana@example.com").await;
     // No (or a bad) state: start over on the community side, no ticket.

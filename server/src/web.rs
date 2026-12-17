@@ -364,11 +364,17 @@ fn signin_form(app: &Shared, lang: Lang, next: &str, error: Option<&str>, status
     signin_step_prefill(app, lang, next, "", "", error, status)
 }
 
+/// What the sign-in page shows above the form.
+enum Banner<'a> {
+    Error(&'a str),
+    Note(&'a str),
+}
+
 /// Two steps, the address then the password. `email` empty: the first step.
 /// The second is shown for any well-formed address without a lookup, so it
 /// tells nobody whether an account exists.
 fn signin_step(app: &Shared, lang: Lang, next: &str, email: &str, error: Option<&str>, status: StatusCode) -> Response {
-    signin_step_prefill(app, lang, next, email, "", error, status)
+    signin_step_banner(app, lang, next, email, error.map(Banner::Error), status)
 }
 
 fn signin_step_prefill(
@@ -378,6 +384,28 @@ fn signin_step_prefill(
     email: &str,
     prefill: &str,
     error: Option<&str>,
+    status: StatusCode,
+) -> Response {
+    signin_step_full(app, lang, next, email, prefill, error.map(Banner::Error), "", status)
+}
+
+fn signin_step_banner(app: &Shared, lang: Lang, next: &str, email: &str, banner: Option<Banner<'_>>, status: StatusCode) -> Response {
+    signin_step_banner_extra(app, lang, next, email, banner, "", status)
+}
+
+fn signin_step_banner_extra(app: &Shared, lang: Lang, next: &str, email: &str, banner: Option<Banner<'_>>, extra_top: &str, status: StatusCode) -> Response {
+    signin_step_full(app, lang, next, email, "", banner, extra_top, status)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn signin_step_full(
+    app: &Shared,
+    lang: Lang,
+    next: &str,
+    email: &str,
+    prefill: &str,
+    banner: Option<Banner<'_>>,
+    extra_top: &str,
     status: StatusCode,
 ) -> Response {
     let ts = OffsetDateTime::now_utc().unix_timestamp();
@@ -403,14 +431,18 @@ fn signin_step_prefill(
         )
     };
     let body = format!(
-        "<h1>{title}</h1><p class=\"lead\">{lead}</p>{err}\
+        "<h1>{title}</h1><p class=\"lead\">{lead}</p>{err}{extra_top}\
          <form method=\"post\" action=\"/signin\">\
          <input type=\"hidden\" name=\"next\" value=\"{next}\"><input type=\"hidden\" name=\"ts\" value=\"{ts}\">\
          <input type=\"hidden\" name=\"mac\" value=\"{mac}\">{fields}\
          <button type=\"submit\" class=\"primary\">{go}</button></form>{after}",
         title = tr(lang, "Sign in", "Se connecter"),
         lead = tr(lang, "Use your Raye account.", "Utilisez votre compte Raye."),
-        err = error.map(alert).unwrap_or_default(),
+        err = match banner {
+            Some(Banner::Error(s)) => alert(s),
+            Some(Banner::Note(s)) => note(s),
+            None => String::new(),
+        },
         next = escape(next),
         go = if password_step { tr(lang, "Sign in", "Se connecter") } else { tr(lang, "Next", "Suivant") },
         after = if password_step {
@@ -443,7 +475,7 @@ fn step_form(app: &Shared, lang: Lang, kind: &str, account: &Uuid, ts: i64, next
     } else {
         (
             tr(lang, "Check your email", "Consultez vos e-mails"),
-            tr(lang, "We sent a 6-digit code to the address of your Raye account.", "Un code à 6 chiffres a été envoyé à l'adresse de votre compte Raye."),
+            tr(lang, "We sent a 6-digit code from no-reply@rayelinux.com to the address of your Raye account. Check your spam folder if you don't see it.", "Un code à 6 chiffres a été envoyé depuis no-reply@rayelinux.com à l'adresse de votre compte Raye. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas."),
             "emailcode",
         )
     };
@@ -524,8 +556,33 @@ pub async fn signin_submit(
             return signin_step(&app, lang, &next, &f.email, Some(too_many), StatusCode::TOO_MANY_REQUESTS);
         }
         let id = match crate::oauth::sign_in(&app, &email, &f.password).await {
-            Ok(Some(id)) => id,
-            Ok(None) => {
+            Ok(crate::oauth::SignInOutcome::Verified(id)) => id,
+            Ok(crate::oauth::SignInOutcome::PendingConfirmation) => {
+                app.limits.take("signin-account", &email, ratelimit::SIGN_IN_ACCOUNT);
+                let pending_msg = tr(
+                    lang,
+                    "Your email address isn't confirmed yet. Open the confirmation link sent from no-reply@rayelinux.com (check your spam folder if you don't see it), then sign in.",
+                    "Votre adresse e-mail n'est pas encore confirmée. Ouvrez le lien de confirmation envoyé depuis no-reply@rayelinux.com (pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas), puis connectez-vous.",
+                );
+                let wait = app.limits.mail_resend_wait("signup", &email, false);
+                let (resend_btn, limit_html) = crate::pages::link_resend(lang, wait);
+                let extra = format!(
+                    "{limit_html}<form method=\"post\" action=\"/signup/resend\" class=\"inline\">                     <input type=\"hidden\" name=\"next\" value=\"{}\">{resend_btn}</form>",
+                    escape(&next)
+                );
+                let mut res = signin_step_banner_extra(
+                    &app,
+                    lang,
+                    &next,
+                    &f.email,
+                    Some(Banner::Note(pending_msg)),
+                    &extra,
+                    StatusCode::UNAUTHORIZED,
+                );
+                crate::email::set_resend_cookie(&app, &mut res, "signup", &email);
+                return res;
+            }
+            Ok(crate::oauth::SignInOutcome::Invalid) => {
                 app.limits.take("signin-account", &email, ratelimit::SIGN_IN_ACCOUNT);
                 return signin_step(&app, lang, &next, &f.email, Some(tr(lang, "That email or password isn't right.", "L'adresse e-mail ou le mot de passe est incorrect.")), StatusCode::UNAUTHORIZED);
             }
@@ -1591,13 +1648,79 @@ pub async fn signup_submit(State(app): State<Shared>, lang: Lang, ClientIp(ip): 
     if let Err(e) = crate::email::start_signup_with_next(&app, &email, &f.password, f.display_name.trim(), Some(&next)).await {
         return e.into_response();
     }
+    let wait = app
+        .limits
+        .mail_resend_wait("signup", &email, false)
+        .or(Some(ratelimit::EmailCodeWait::Cooldown(ratelimit::MAIL_RESEND_COOLDOWN_SECS)));
+    let mut res = signup_sent_web(&app, lang, &next, wait, None, StatusCode::OK);
+    crate::email::set_resend_cookie(&app, &mut res, "signup", &email);
+    res
+}
+
+fn signup_sent_web(
+    app: &Shared,
+    lang: Lang,
+    next: &str,
+    wait: Option<ratelimit::EmailCodeWait>,
+    status_note: Option<&str>,
+    status: StatusCode,
+) -> Response {
+    let (resend, limit) = crate::pages::link_resend(lang, wait);
     let body = format!(
-        "<h1>{t}</h1><p class=\"lead\">{l}</p><p class=\"aside\"><a href=\"/signin?next={nq}\">{s}</a></p>",
+        "<h1>{t}</h1><p class=\"lead\">{l}</p>{sn}{limit}         <form method=\"post\" action=\"/signup/resend\" class=\"inline\">         <input type=\"hidden\" name=\"next\" value=\"{next}\">{resend}</form>         <p class=\"aside\"><a href=\"/signin?next={nq}\">{s}</a></p>",
         t = tr(lang, "Check your email", "Vérifiez vos courriels"),
-        l = tr(lang, "If this address can be used, a letter with a link to confirm it is on its way. Open it, then sign in.",
-               "Si cette adresse peut être utilisée, un courriel avec un lien de confirmation est en route. Ouvrez-le, puis connectez-vous."),
-        nq = escape(&crate::pages::urlencode(&next)),
+        l = tr(lang, "If this address can be used, a letter with a link to confirm it is on its way from no-reply@rayelinux.com. Check your spam folder if you don't see it. Open it, then sign in.",
+               "Si cette adresse peut être utilisée, un courriel avec un lien de confirmation est en route depuis no-reply@rayelinux.com. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas. Ouvrez-le, puis connectez-vous."),
+        sn = status_note.map(note).unwrap_or_default(),
+        next = escape(next),
+        nq = escape(&crate::pages::urlencode(next)),
         s = tr(lang, "Sign in", "Se connecter"),
     );
-    plain(&app, lang, None, tr(lang, "Check your email", "Vérifiez vos courriels"), &body, StatusCode::OK)
+    plain(app, lang, None, tr(lang, "Check your email", "Vérifiez vos courriels"), &body, status)
+}
+
+#[derive(Deserialize)]
+pub struct ResendNextForm {
+    #[serde(default)]
+    next: String,
+}
+
+/// `POST /signup/resend`: resends the confirmation link with a 60 s cooldown
+/// and a 5 sends / 24 h cap, reading the target address from the signed
+/// HttpOnly cookie.
+pub async fn signup_resend(
+    State(app): State<Shared>,
+    lang: Lang,
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    Form(f): Form<ResendNextForm>,
+) -> Response {
+    let next = if next_ok(&f.next) { f.next } else { "/account".into() };
+    if !app.limits.take("signup-ip", &ip.to_string(), ratelimit::SIGN_UP_IP) {
+        let msg = tr(lang, "Too many tries. Wait a few minutes and try again.", "Trop de tentatives. Attendez quelques minutes, puis réessayez.");
+        return signup_form(&app, lang, &next, "", "", Some(msg), StatusCode::TOO_MANY_REQUESTS);
+    }
+    let Some(email) = crate::email::read_resend_cookie(&app, &headers, "signup") else {
+        let msg = tr(lang, "This page was open too long. Try again.", "Cette page est restée ouverte trop longtemps. Réessayez.");
+        return signup_form(&app, lang, &next, "", "", Some(msg), StatusCode::BAD_REQUEST);
+    };
+    match crate::email::resend_signup(&app, &email, Some(&next)).await {
+        Ok(true) => {
+            let wait = app
+                .limits
+                .mail_resend_wait("signup", &email, false)
+                .or(Some(ratelimit::EmailCodeWait::Cooldown(ratelimit::MAIL_RESEND_COOLDOWN_SECS)));
+            let sent_note = tr(
+                lang,
+                "A new email is on its way from no-reply@rayelinux.com. Check your spam folder if you don't see it.",
+                "Un nouvel e-mail est en route depuis no-reply@rayelinux.com. Pensez à vérifier vos spams / courriers indésirables si vous ne le voyez pas.",
+            );
+            signup_sent_web(&app, lang, &next, wait, Some(sent_note), StatusCode::OK)
+        }
+        Ok(false) => {
+            let wait = app.limits.mail_resend_wait("signup", &email, false);
+            signup_sent_web(&app, lang, &next, wait, None, StatusCode::TOO_MANY_REQUESTS)
+        }
+        Err(e) => e.into_response(),
+    }
 }

@@ -34,6 +34,13 @@ const EMAIL_CODE_SEND: Duration = Duration::from_secs(60);
 const EMAIL_CODE_DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const EMAIL_CODE_DAILY_CAP: usize = 10;
 
+/// Resend limits for confirmation and password-reset links: 60 s between
+/// resends and at most 5 sends in 24 hours per (kind, email).
+pub const MAIL_RESEND_COOLDOWN_SECS: u64 = 60;
+pub const MAIL_RESEND_DAILY_CAP: usize = 5;
+const MAIL_RESEND_COOLDOWN: Duration = Duration::from_secs(MAIL_RESEND_COOLDOWN_SECS);
+const MAIL_RESEND_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
 #[derive(Clone, Copy)]
 pub enum EmailCodeWait {
     Cooldown(u64),
@@ -50,6 +57,7 @@ struct Bucket {
 #[derive(Default)]
 pub struct Limits {
     email_codes: Mutex<HashMap<uuid::Uuid, VecDeque<EmailInstant>>>,
+    mail_resends: Mutex<HashMap<(&'static str, String), VecDeque<EmailInstant>>>,
     buckets: Mutex<HashMap<(&'static str, String), Bucket>>,
 }
 
@@ -58,6 +66,55 @@ impl Limits {
     pub fn clear(&self) {
         self.buckets.lock().unwrap().clear();
         self.email_codes.lock().unwrap().clear();
+        self.mail_resends.lock().unwrap().clear();
+    }
+
+    /// Records an initial confirmation/reset email send for the resend button
+    /// cooldown & daily cap without blocking a fresh form submission.
+    pub fn record_mail_send(&self, kind: &'static str, key: &str) {
+        let mut map = self.mail_resends.lock().unwrap();
+        let now = EmailInstant::now();
+        if map.len() > PRUNE_ABOVE {
+            map.retain(|_, sent| sent.back().is_some_and(|at| now - *at < MAIL_RESEND_DAY));
+        }
+        let sent = map.entry((kind, key.to_owned())).or_default();
+        while sent.front().is_some_and(|at| now - *at >= MAIL_RESEND_DAY) {
+            sent.pop_front();
+        }
+        if sent.len() < MAIL_RESEND_DAILY_CAP {
+            sent.push_back(now);
+        }
+    }
+
+    /// Checks (or reserves, when `reserve = true`) a resend slot for a
+    /// confirmation or password-reset email: 60 s cooldown + 5 sends / 24 h.
+    pub fn mail_resend_wait(&self, kind: &'static str, key: &str, reserve: bool) -> Option<EmailCodeWait> {
+        let mut map = self.mail_resends.lock().unwrap();
+        let now = EmailInstant::now();
+        if reserve && map.len() > PRUNE_ABOVE {
+            map.retain(|_, sent| sent.back().is_some_and(|at| now - *at < MAIL_RESEND_DAY));
+        }
+        let sent = if reserve {
+            map.entry((kind, key.to_owned())).or_default()
+        } else {
+            map.get_mut(&(kind, key.to_owned()))?
+        };
+        while sent.front().is_some_and(|at| now - *at >= MAIL_RESEND_DAY) {
+            sent.pop_front();
+        }
+        let cooldown = sent.back().map_or(Duration::ZERO, |at| MAIL_RESEND_COOLDOWN.saturating_sub(now - *at));
+        let seconds = |wait: Duration| wait.as_nanos().div_ceil(1_000_000_000) as u64;
+        if sent.len() >= MAIL_RESEND_DAILY_CAP {
+            let daily = MAIL_RESEND_DAY.saturating_sub(now - sent[0]);
+            return Some(EmailCodeWait::Daily(seconds(daily.max(cooldown))));
+        }
+        if !cooldown.is_zero() {
+            return Some(EmailCodeWait::Cooldown(seconds(cooldown)));
+        }
+        if reserve {
+            sent.push_back(now);
+        }
+        None
     }
 
     pub fn email_code_wait(&self, account: uuid::Uuid, reserve: bool) -> Option<EmailCodeWait> {
@@ -145,5 +202,27 @@ mod tests {
         assert!(l.take_at("t", "b", rule, t0), "keys are separate");
         assert!(l.take_at("t", "a", rule, t0 + Duration::from_secs(61)));
         assert!(!l.take_at("t", "a", rule, t0 + Duration::from_secs(62)));
+    }
+
+    #[test]
+    fn mail_resend_enforces_cooldown_and_daily_cap() {
+        let l = Limits::default();
+        assert!(l.mail_resend_wait("reset", "a@example.com", false).is_none());
+        assert!(l.mail_resend_wait("reset", "a@example.com", true).is_none());
+        // Immediate second try hits the 60 s cooldown.
+        assert!(matches!(
+            l.mail_resend_wait("reset", "a@example.com", true),
+            Some(EmailCodeWait::Cooldown(1..=60))
+        ));
+        // Separate kind/key is unaffected.
+        assert!(l.mail_resend_wait("signup", "a@example.com", false).is_none());
+        // Fill up to the 5/24h cap via record_mail_send.
+        for _ in 0..4 {
+            l.record_mail_send("reset", "a@example.com");
+        }
+        assert!(matches!(
+            l.mail_resend_wait("reset", "a@example.com", true),
+            Some(EmailCodeWait::Daily(_))
+        ));
     }
 }
