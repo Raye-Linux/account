@@ -145,6 +145,7 @@ pub fn router(state: Shared) -> Router {
         .route("/v1/community/avatar", get(community::avatar).options(community::avatar_preflight))
         .route("/internal/account-check", post(internal::account_check))
         .route("/internal/account-status/{id}", get(internal::account_status))
+        .route("/internal/notify-review-reply", post(internal::notify_review_reply))
         .route(
             "/v1/store/library/{app_id}",
             put(store::add_to_library).delete(store::remove_from_library),

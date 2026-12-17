@@ -23,6 +23,10 @@ pub const API_DEVICE: Rule = Rule { burst: 120.0, per_minute: 240.0 };
 /// an hour. Nobody needs more, and an unbounded "send it again" button is a
 /// way to use this server to flood someone else's inbox.
 pub const MAIL_PER_ACCOUNT: Rule = Rule { burst: 3.0, per_minute: 1.0 / 60.0 };
+/// Review-reply letters per account: 3, then one an hour; and 30, then one every two
+/// minutes for the whole site. The team writes these by hand, so it is more than enough.
+pub const REVIEW_REPLY_ACCOUNT: Rule = Rule { burst: 3.0, per_minute: 1.0 / 60.0 };
+pub const REVIEW_REPLY_ALL: Rule = Rule { burst: 30.0, per_minute: 0.5 };
 /// Reset requests per address: 5, then one every 6 minutes.
 pub const RESET_IP: Rule = Rule { burst: 5.0, per_minute: 1.0 / 6.0 };
 /// Codes tried per account. Six digits is a million, so this is the whole

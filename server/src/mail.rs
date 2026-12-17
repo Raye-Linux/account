@@ -180,19 +180,26 @@ impl Mail {
     /// The HTML part: light by default, dark where the reader's client asks
     /// for it, one column that fits a phone, no script, no remote content.
     pub fn html(&self) -> String {
-        let (en, fr) = match self.body.split_once("\n--\n") {
+        let (first, second) = match self.body.split_once("\n--\n") {
             Some((a, b)) => (a, b),
             None => (self.body.as_str(), ""),
         };
-        let (label_en, label_fr) = match self.action {
-            Some((e, f)) => (Some(e), Some(f)),
-            None => (None, None),
+        // Every letter starts in English, except one written in French only.
+        let first_lang = if first.trim_start().starts_with("Bonjour") { "fr" } else { "en" };
+        let label_of = |lang: &str| match self.action {
+            Some((e, f)) => Some(if lang == "fr" { f } else { e }),
+            None => None,
         };
-        let fr_html = if fr.trim().is_empty() {
+        let second_lang = if first_lang == "fr" { "en" } else { "fr" };
+        let fr_html = if second.trim().is_empty() {
             String::new()
         } else {
-            format!("<hr style=\"border:0;border-top:1px solid #E4E2E8;margin:24px 0\">{}", html_half(fr, "fr", label_fr))
+            format!(
+                "<hr style=\"border:0;border-top:1px solid #E4E2E8;margin:24px 0\">{}",
+                html_half(second, second_lang, label_of(second_lang))
+            )
         };
+        let (en, label_en) = (first, label_of(first_lang));
         format!(
             "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n\
              <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\
@@ -219,7 +226,7 @@ impl Mail {
              Raye never asks for your password in a message. &middot; Raye ne demande jamais votre mot de passe par message.</td></tr>\n\
              </table></td></tr></table>\n</body></html>\n",
             title = esc(&self.subject),
-            en_html = html_half(en, "en", label_en),
+            en_html = html_half(en, first_lang, label_en),
         )
     }
 
@@ -286,6 +293,67 @@ pub fn verify_email_letter(link: &str) -> Mail {
              n'avez rien demandé, ignorez ce message : rien ne change.\n"
         ),
     }
+}
+
+/// The letter that tells the author of a review the team replied. `lang` is
+/// "en" or "fr" when the website knows which language the author writes in;
+/// without it both languages go out, as in every other letter.
+pub fn review_reply_letter(name: &str, reply: &str, link_en: &str, link_fr: &str, lang: Option<&str>) -> Mail {
+    let quoted = quote_reply(reply);
+    let en = format!(
+        "Hello {name},\n\n\
+         The Raye team replied to your review of Raye Linux:\n\n\
+         {quoted}\n\n\
+         You can read it under your review:\n\n\
+         {link_en}\n\n\
+         This is an automatic message and replies to it are not read. You get it because you\n\
+         left a review while signed in with your Raye account. The website that shows the\n\
+         reviews never sees this address.\n"
+    );
+    let fr = format!(
+        "Bonjour {name},\n\n\
+         L'équipe Raye a répondu à votre avis sur Raye Linux :\n\n\
+         {quoted}\n\n\
+         Vous pouvez le lire sous votre avis :\n\n\
+         {link_fr}\n\n\
+         Ce message est automatique et les réponses ne sont pas lues. Vous le recevez parce que\n\
+         vous avez laissé un avis en étant connecté avec votre compte Raye. Le site qui affiche\n\
+         les avis ne voit jamais cette adresse.\n"
+    );
+    let (subject, body) = match lang {
+        Some("fr") => ("L'équipe Raye a répondu à votre avis".to_owned(), fr),
+        Some(_) => ("The Raye team replied to your review".to_owned(), en),
+        None => (
+            "The Raye team replied to your review - L'équipe Raye a répondu à votre avis".to_owned(),
+            format!("{en}\n--\n\n{fr}"),
+        ),
+    };
+    Mail { to: String::new(), subject, body, action: Some(("See the reply", "Voir la réponse")) }
+}
+
+/// The reply as a quotation. Whatever the team wrote stays text: it cannot
+/// start the other language half ("--"), become a button (a line starting
+/// with a link) or the code box (an indented line).
+fn quote_reply(reply: &str) -> String {
+    let paras: Vec<String> = reply
+        .replace('\r', "")
+        .split("\n\n")
+        .map(|p| {
+            p.lines()
+                .map(|l| if l.trim().chars().all(|c| c == '-') { "\u{2014}".to_owned() } else { l.trim().to_owned() })
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .filter(|p| !p.is_empty())
+        .collect();
+    let n = paras.len();
+    paras
+        .into_iter()
+        .enumerate()
+        .map(|(i, p)| format!("{}{p}{}", if i == 0 { "\u{201c}" } else { "" }, if i + 1 == n { "\u{201d}" } else { "" }))
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 pub fn reset_password_letter(link: &str) -> Mail {

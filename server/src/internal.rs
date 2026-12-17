@@ -120,3 +120,73 @@ pub async fn account_status(
         Err(e) => crate::error::Error::from(e).into_response(),
     }
 }
+
+const REPLY_MAX: usize = 1000;
+const NAME_MAX: usize = 40;
+const LINK_PREFIX: &str = "https://rayelinux.com/";
+
+#[derive(Deserialize)]
+pub struct ReviewReplyBody {
+    account_id: Uuid,
+    reviewer_name: String,
+    reply_text: String,
+    link: String,
+    link_fr: Option<String>,
+    lang: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct SentReply {
+    sent: bool,
+}
+
+fn link_ok(link: &str) -> bool {
+    link.len() <= 200 && link.starts_with(LINK_PREFIX) && !link.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// `POST /internal/notify-review-reply`: the team replied to a review. Emails
+/// the author at the account's verified address, in one language when the site
+/// says which. The site only ever knows the account id; the answer says
+/// whether a letter went out, never where.
+pub async fn notify_review_reply(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(body): Json<ReviewReplyBody>,
+) -> Response {
+    use crate::ratelimit::{REVIEW_REPLY_ACCOUNT, REVIEW_REPLY_ALL};
+    if !authorized(&app, peer.ip(), &headers) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let name: String = body.reviewer_name.chars().filter(|c| !c.is_control()).take(NAME_MAX).collect();
+    let reply = body.reply_text.trim();
+    let link_fr = body.link_fr.as_deref().unwrap_or(&body.link);
+    let lang = body.lang.as_deref();
+    let bad = reply.is_empty()
+        || reply.chars().count() > REPLY_MAX
+        || name.trim().is_empty()
+        || !link_ok(&body.link)
+        || !link_ok(link_fr)
+        || !matches!(lang, None | Some("en") | Some("fr"));
+    if bad {
+        return (StatusCode::BAD_REQUEST, Json(SentReply { sent: false })).into_response();
+    }
+    let row: std::result::Result<Option<(String,)>, _> = sqlx::query_as(
+        "SELECT email FROM accounts WHERE id = $1 AND email_verified AND suspended_at IS NULL",
+    )
+    .bind(body.account_id)
+    .fetch_optional(&app.db)
+    .await;
+    let email = match row {
+        Ok(Some((email,))) => email,
+        Ok(None) => return (StatusCode::OK, Json(SentReply { sent: false })).into_response(),
+        Err(e) => return crate::error::Error::from(e).into_response(),
+    };
+    if !app.limits.take("review-reply-all", "site", REVIEW_REPLY_ALL)
+        || !app.limits.take("review-reply", &body.account_id.to_string(), REVIEW_REPLY_ACCOUNT)
+    {
+        return (StatusCode::TOO_MANY_REQUESTS, Json(SentReply { sent: false })).into_response();
+    }
+    app.post(&email, crate::mail::review_reply_letter(name.trim(), reply, &body.link, link_fr, lang));
+    (StatusCode::OK, Json(SentReply { sent: true })).into_response()
+}
