@@ -50,6 +50,9 @@ pub struct AppState {
     /// Argon2id needs 19 MiB per hash and image decoding can need more: this
     /// caps how many run at once so a burst of sign-ins cannot eat the RAM.
     pub heavy: Semaphore,
+    /// One security-question verifier (64 MiB) at a time, apart from
+    /// `heavy`: sign-ups with questions must never make sign-ins wait.
+    pub questions_heavy: Semaphore,
     pub limits: ratelimit::Limits,
     /// Letters that were not sent, because no submission binary is
     /// configured. Development and the tests read their links from here.
@@ -71,6 +74,7 @@ impl AppState {
             webauthn,
             db,
             heavy: Semaphore::new(config.heavy_jobs),
+            questions_heavy: Semaphore::new(1),
             config,
             limits: ratelimit::Limits::default(),
             outbox: mail::Outbox::default(),

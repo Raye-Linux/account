@@ -453,6 +453,28 @@ pub fn reset_started_letter() -> Mail {
     }
 }
 
+/// Sent when the security questions are changed on the website: the owner
+/// hears of it, whoever made the change.
+pub fn questions_changed_letter() -> Mail {
+    Mail {
+        to: String::new(),
+        action: None,
+        subject: "Your security questions were changed - Vos questions de sécurité ont été changées".into(),
+        body: "Hello,\n\n\
+             The security questions of your Raye account were just changed on\n\
+             account.rayelinux.com. Your Raye PCs will ask the new ones.\n\n\
+             If it wasn't you, change your password from Security on\n\
+             account.rayelinux.com, then set your questions again.\n\n\
+             --\n\n\
+             Bonjour,\n\n\
+             Les questions de sécurité de votre compte Raye viennent d'être\n\
+             changées sur account.rayelinux.com. Vos PC Raye poseront les nouvelles.\n\n\
+             Si ce n'était pas vous, changez votre mot de passe dans Sécurité sur\n\
+             account.rayelinux.com, puis choisissez de nouveau vos questions.\n"
+            .into(),
+    }
+}
+
 /// Sent instead of a confirmation when the address already has an account,
 /// so the sign-up page can say the same thing in both cases.
 pub fn invite_letter(link: &str, invited_by: &str) -> Mail {

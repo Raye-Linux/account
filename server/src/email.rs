@@ -97,6 +97,12 @@ pub async fn start_signup_with_next(
     next: Option<&str>,
     questions: Option<&crate::questions::Chosen>,
 ) -> Result<SignUp> {
+    // First of all: when the verifier slot is taken, nothing is spent and
+    // the person is told to try again.
+    let slot = match questions {
+        Some(_) => Some(crate::security_questions::slot(app)?),
+        None => None,
+    };
     // Before the hash: this bucket is spent the same way for a free and a
     // taken address, so it says nothing, and a throttled try costs no Argon2.
     if !app.limits.take("signup-email", email, ratelimit::MAIL_PER_ACCOUNT) {
@@ -105,10 +111,11 @@ pub async fn start_signup_with_next(
     app.limits.record_mail_send("signup", email);
     let hash = crate::oauth::new_hash(app, password.to_owned()).await?;
     // Also before the lookup, so a taken address costs the same time.
-    let questions = match questions {
-        Some(c) => Some((c.ids.clone(), crate::security_questions::new_verifier(app, c).await?)),
-        None => None,
+    let questions = match (questions, &slot) {
+        (Some(c), Some(slot)) => Some((c.ids.clone(), crate::security_questions::new_verifier(slot, c).await?)),
+        _ => None,
     };
+    drop(slot);
     let [q1, q2, q3] = questions.as_ref().map(|(ids, _)| ids.clone().map(Some)).unwrap_or_default();
     let verifier = questions.map(|(_, v)| v);
     // An account whose address was never confirmed (made before sign-ups

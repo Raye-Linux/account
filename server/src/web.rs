@@ -752,6 +752,7 @@ fn done_note(l: Lang, d: &Done) -> String {
         Some("photo-removed") => tr(l, "Your photo is removed.", "Votre photo est retirée."),
         Some("password") => tr(l, "Your password is changed. Other browsers are signed out.", "Votre mot de passe est changé. Les autres navigateurs sont déconnectés."),
         Some("questions") => tr(l, "Your security questions are saved.", "Vos questions de sécurité sont enregistrées."),
+        Some("busy") => return alert(tr(l, "The server is busy. Try again in a moment.", "Le serveur est occupé. Réessayez dans un instant.")),
         Some("questions-bad") => return alert(tr(l, "Pick three different security questions and answer each one with letters or digits, up to 100 characters.", "Choisissez trois questions de sécurité différentes et répondez à chacune avec des lettres ou des chiffres, jusqu'à 100 caractères.")),
         Some("email-code") => tr(l, "Saved.", "Enregistré."),
         Some("totp-off") => tr(l, "The authenticator app is turned off.", "L'application d'authentification est désactivée."),
@@ -1674,8 +1675,12 @@ pub async fn signup_submit(State(app): State<Shared>, lang: Lang, ClientIp(ip): 
     };
     drop(answers);
     // taken or free, the same page: the owner of the address learns the rest by email
-    if let Err(e) = crate::email::start_signup_with_next(&app, &email, &f.password, f.display_name.trim(), Some(&next), Some(&chosen)).await {
-        return e.into_response();
+    match crate::email::start_signup_with_next(&app, &email, &f.password, f.display_name.trim(), Some(&next), Some(&chosen)).await {
+        Ok(_) => {}
+        Err(Error::Busy) => {
+            return again(tr(lang, "The server is busy. Try again in a moment.", "Le serveur est occupé. Réessayez dans un instant."), StatusCode::SERVICE_UNAVAILABLE);
+        }
+        Err(e) => return e.into_response(),
     }
     let wait = app
         .limits

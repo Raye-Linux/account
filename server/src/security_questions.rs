@@ -12,6 +12,7 @@ use axum::{Form, Json};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
+use tokio::sync::SemaphorePermit;
 use uuid::Uuid;
 
 use crate::error::{Error, Result};
@@ -21,9 +22,15 @@ use crate::tokens::AuthDevice;
 use crate::web::{back, bad_form, csrf_field, to_signin, tr, MaybeWeb};
 use crate::{ratelimit, Shared};
 
-/// The verifier for `chosen`, off the async threads and a few at a time.
-pub(crate) async fn new_verifier(app: &Shared, chosen: &Chosen) -> Result<String> {
-    let _permit = app.heavy.acquire().await.map_err(|e| Error::Internal(e.to_string()))?;
+/// The one slot for a verifier hash, or Busy at once: a queue of 64 MiB
+/// hashes would only grow, and it must never hold up sign-ins (`heavy`).
+pub(crate) fn slot(app: &Shared) -> Result<SemaphorePermit<'_>> {
+    app.questions_heavy.try_acquire().map_err(|_| Error::Busy)
+}
+
+/// The verifier for `chosen`, off the async threads. `_slot` is the proof
+/// that the caller holds the one verifier slot.
+pub(crate) async fn new_verifier(_slot: &SemaphorePermit<'_>, chosen: &Chosen) -> Result<String> {
     let chosen = chosen.clone();
     tokio::task::spawn_blocking(move || questions::hash(&chosen))
         .await
@@ -69,16 +76,19 @@ pub struct PutQuestions {
 /// questions yet sends the ones its person chose. Only the first time:
 /// changing them takes the website and the password.
 pub async fn put(State(app): State<Shared>, auth: AuthDevice, Json(p): Json<PutQuestions>) -> Result<StatusCode> {
-    if !app.limits.take("questions-write", &auth.account_id.to_string(), ratelimit::QUESTIONS_WRITE) {
-        return Err(Error::TooMany);
-    }
     const ALREADY: &str = "security questions are already set; change them on the account website";
+    // Before the limit: a PC told "already set" has spent nothing.
     if picked(&app, auth.account_id).await?.is_some() {
         return Err(Error::Conflict(ALREADY));
     }
+    let slot = slot(&app)?;
+    if !app.limits.take("questions-write", &auth.account_id.to_string(), ratelimit::QUESTIONS_WRITE) {
+        return Err(Error::TooMany);
+    }
     let chosen = questions::validate(&p.ids, &p.answers).map_err(|e| Error::BadRequest(api_message(e)))?;
     drop(p);
-    let verifier = new_verifier(&app, &chosen).await?;
+    let verifier = new_verifier(&slot, &chosen).await?;
+    drop(slot);
     let [q1, q2, q3] = &chosen.ids;
     let done = sqlx::query(
         "INSERT INTO recovery_questions (account_id, q1, q2, q3, verifier) VALUES ($1, $2, $3, $4, $5)
@@ -228,6 +238,11 @@ pub async fn web_set(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Form(f)
     if !w.csrf_ok(&f.csrf) {
         return bad_form(&app, w.lang);
     }
+    // Like the other changes to what protects the account: the password
+    // proven a moment ago, then the password again below.
+    if !w.recent {
+        return to_signin("/account/security");
+    }
     let QuestionsForm { current, q1, q2, q3, a1, a2, a3, .. } = f;
     let Ok(chosen) = questions::validate(&[q1, q2, q3], &[a1, a2, a3]) else {
         return back("/account/security?done=questions-bad");
@@ -249,13 +264,17 @@ pub async fn web_set(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Form(f)
         }
         Err(e) => return e.into_response(),
     }
+    let Ok(slot) = slot(&app) else {
+        return back("/account/security?done=busy");
+    };
     if !app.limits.take("questions-write", &key, ratelimit::QUESTIONS_WRITE) {
         return back("/account/security?done=error");
     }
-    let verifier = match new_verifier(&app, &chosen).await {
+    let verifier = match new_verifier(&slot, &chosen).await {
         Ok(v) => v,
         Err(e) => return e.into_response(),
     };
+    drop(slot);
     let [q1, q2, q3] = &chosen.ids;
     let done = sqlx::query(
         "INSERT INTO recovery_questions (account_id, q1, q2, q3, verifier) VALUES ($1, $2, $3, $4, $5)
@@ -271,6 +290,7 @@ pub async fn web_set(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Form(f)
     match done {
         Ok(_) => {
             tracing::info!(account_id = %w.account_id, "security questions changed on the website");
+            app.post(&w.email, crate::mail::questions_changed_letter());
             back("/account/security?done=questions")
         }
         Err(e) => Error::from(e).into_response(),

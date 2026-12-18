@@ -400,3 +400,101 @@ async fn closing_the_account_removes_its_questions() {
     assert!(stored(&app, id).await.is_none());
     app.db.drop_db().await;
 }
+
+// ------------------------------------------------------- review follow-ups
+
+#[tokio::test]
+async fn verifier_hashes_have_their_own_slot_and_say_busy_instead_of_waiting() {
+    let Some(app) = app().await else { return };
+    let hold = app.state.questions_heavy.try_acquire().expect("the one slot");
+    // Sign-ins never need that slot.
+    let d = sign_up(&app, "busy@example.com", "PC").await;
+    let (s, _) = app.json(Method::PUT, URI, &d.tokens.access_token, Some(put_body(&IDS, &ANSWERS))).await;
+    assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
+    for _ in 0..3 {
+        let (s, out) = web_signup(&app, "wait@example.com", &good_questions()).await;
+        assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{out}");
+        assert!(out.contains("role=\"alert\"") && out.contains("busy"), "{out}");
+        assert_no_answer_in(&out, "the busy page");
+    }
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_signups").fetch_one(&app.db.pool).await.unwrap();
+    assert_eq!(n, 0);
+    let cookie = web_sign_in(&app, "busy@example.com").await;
+    let (_, _, page) = get(&app, "/account/security", &cookie).await;
+    let mut f = vec![("csrf", hidden(&page, "csrf")), ("current", PASSWORD.to_owned())];
+    f.extend(good_questions().into_iter().map(|(k, v)| (k, v.to_owned())));
+    let refs: Vec<(&str, &str)> = f.iter().map(|(a, b)| (*a, b.as_str())).collect();
+    let (_, h, _) = post(&app, "/account/security/questions", &cookie, &refs).await;
+    assert_eq!(location(&h), "/account/security?done=busy");
+    drop(hold);
+    // The busy tries spent nothing the person needs: the sign-up goes through now.
+    let (s, out) = web_signup(&app, "wait@example.com", &good_questions()).await;
+    assert_eq!(s, StatusCode::OK, "{out}");
+    assert!(app.state.outbox.last_to("wait@example.com").is_some(), "the letter goes out");
+    app.db.drop_db().await;
+}
+
+#[tokio::test]
+async fn changing_questions_on_the_website_needs_a_recent_sign_in_and_tells_the_owner() {
+    let Some(app) = app().await else { return };
+    confirm_account(&app, "told@example.com").await;
+    let id = account_id(&app, "told@example.com").await;
+    let cookie = web_sign_in(&app, "told@example.com").await;
+    let (_, _, page) = get(&app, "/account/security", &cookie).await;
+    let mut f = vec![("csrf", hidden(&page, "csrf")), ("current", PASSWORD.to_owned())];
+    f.extend(good_questions().into_iter().map(|(k, v)| (k, v.to_owned())));
+    let refs: Vec<(&str, &str)> = f.iter().map(|(a, b)| (*a, b.as_str())).collect();
+
+    sqlx::query("UPDATE web_sessions SET auth_at = now() - interval '1 hour'").execute(&app.db.pool).await.unwrap();
+    let before = app.state.outbox.all().len();
+    let (s, h, _) = post(&app, "/account/security/questions", &cookie, &refs).await;
+    assert_eq!(s, StatusCode::SEE_OTHER);
+    assert!(location(&h).starts_with("/signin?next="), "{}", location(&h));
+    assert!(stored(&app, id).await.is_none(), "an old session changes nothing");
+    assert_eq!(app.state.outbox.all().len(), before);
+
+    sqlx::query("UPDATE web_sessions SET auth_at = now()").execute(&app.db.pool).await.unwrap();
+    let (_, h, _) = post(&app, "/account/security/questions", &cookie, &refs).await;
+    assert_eq!(location(&h), "/account/security?done=questions");
+    assert!(stored(&app, id).await.is_some());
+    let letter = app.state.outbox.last_to("told@example.com").expect("a letter to the owner");
+    assert!(letter.subject.contains("security questions"), "{}", letter.subject);
+    assert!(letter.body.contains("questions de sécurité"), "{}", letter.body);
+    assert_no_answer_in(&letter.body, "the letter");
+    app.db.drop_db().await;
+}
+
+#[tokio::test]
+async fn a_refused_second_put_spends_no_write_token() {
+    let Some(app) = app().await else { return };
+    let d = sign_up(&app, "once@example.com", "PC").await;
+    let t = d.tokens.access_token.as_str();
+    assert_eq!(app.json(Method::PUT, URI, t, Some(put_body(&IDS, &ANSWERS))).await.0, StatusCode::NO_CONTENT);
+    for _ in 0..8 {
+        assert_eq!(app.json(Method::PUT, URI, t, Some(put_body(&IDS, &ANSWERS))).await.0, StatusCode::CONFLICT);
+    }
+    app.db.drop_db().await;
+}
+
+#[tokio::test]
+async fn the_website_replaces_questions_a_pc_set() {
+    let Some(app) = app().await else { return };
+    let d = sign_up(&app, "both@example.com", "PC").await;
+    let id = account_id(&app, "both@example.com").await;
+    assert_eq!(
+        app.json(Method::PUT, URI, &d.tokens.access_token, Some(put_body(&["car", "food", "school"], &["Lada", "Kiwi", "Zorglub"]))).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let cookie = web_sign_in(&app, "both@example.com").await;
+    let (_, _, page) = get(&app, "/account/security", &cookie).await;
+    assert!(page.contains("<option value=\"car\" selected>"), "the page shows the PC's choice");
+    let mut f = vec![("csrf", hidden(&page, "csrf")), ("current", PASSWORD.to_owned())];
+    f.extend(good_questions().into_iter().map(|(k, v)| (k, v.to_owned())));
+    let refs: Vec<(&str, &str)> = f.iter().map(|(a, b)| (*a, b.as_str())).collect();
+    let (_, h, _) = post(&app, "/account/security/questions", &cookie, &refs).await;
+    assert_eq!(location(&h), "/account/security?done=questions");
+    let (q1, q2, q3, verifier) = stored(&app, id).await.unwrap();
+    assert_eq!([q1.as_str(), q2.as_str(), q3.as_str()], IDS);
+    assert!(questions::verify(&verifier, &ANSWERS));
+    app.db.drop_db().await;
+}

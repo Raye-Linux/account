@@ -14,6 +14,8 @@ pub enum Error {
     /// 409: the request is fine but the account is not in the state it needs.
     Conflict(&'static str),
     TooMany,
+    /// 503: the one slot for a slow job is taken; try again in a moment.
+    Busy,
     TooLarge,
     Unsupported(&'static str),
     Internal(String),
@@ -37,6 +39,7 @@ impl IntoResponse for Error {
             Error::NotFound => (StatusCode::NOT_FOUND, "not_found", "not found"),
             Error::Conflict(m) => (StatusCode::CONFLICT, "conflict", m),
             Error::TooMany => (StatusCode::TOO_MANY_REQUESTS, "slow_down", "too many requests"),
+            Error::Busy => (StatusCode::SERVICE_UNAVAILABLE, "busy", "busy, try again in a moment"),
             Error::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "too_large", "too large"),
             Error::Unsupported(m) => (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported", m),
             Error::Internal(detail) => {
@@ -59,6 +62,10 @@ impl IntoResponse for Error {
         if status == StatusCode::TOO_MANY_REQUESTS {
             res.headers_mut()
                 .insert(axum::http::header::RETRY_AFTER, axum::http::HeaderValue::from_static("60"));
+        }
+        if status == StatusCode::SERVICE_UNAVAILABLE {
+            res.headers_mut()
+                .insert(axum::http::header::RETRY_AFTER, axum::http::HeaderValue::from_static("5"));
         }
         res
     }
