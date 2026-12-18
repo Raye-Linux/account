@@ -35,14 +35,14 @@ pub struct Question {
 }
 
 pub const CATALOG: [Question; 8] = [
-    Question { id: "pet", en: "What was the name of your first pet?", fr: "Quel était le nom de votre premier animal de compagnie ?" },
-    Question { id: "city", en: "In what city were you born?", fr: "Dans quelle ville êtes-vous né ou née ?" },
-    Question { id: "teacher", en: "What was the name of your favourite teacher?", fr: "Quel était le nom de votre enseignant ou enseignante préféré ?" },
-    Question { id: "street", en: "What was the name of the street you grew up on?", fr: "Dans quelle rue avez-vous grandi ?" },
-    Question { id: "friend", en: "What is the first name of your childhood best friend?", fr: "Quel est le prénom de votre meilleur ami ou meilleure amie d'enfance ?" },
-    Question { id: "food", en: "What was your favourite food as a child?", fr: "Quel était votre plat préféré quand vous étiez enfant ?" },
-    Question { id: "car", en: "What was the make of your first car?", fr: "Quelle était la marque de votre première voiture ?" },
-    Question { id: "school", en: "What was the name of your first school?", fr: "Quel était le nom de votre première école ?" },
+    Question { id: "pet", en: "What was the name of your first pet?", fr: "Quel était le nom de votre premier animal de compagnie\u{a0}?" },
+    Question { id: "city", en: "In what city were you born?", fr: "Dans quelle ville êtes-vous né ou née\u{a0}?" },
+    Question { id: "teacher", en: "What was the name of your favorite teacher?", fr: "Quel était le nom de votre enseignant ou enseignante préféré\u{a0}?" },
+    Question { id: "street", en: "What was the name of the street you grew up on?", fr: "Dans quelle rue avez-vous grandi\u{a0}?" },
+    Question { id: "friend", en: "What is the first name of your childhood best friend?", fr: "Quel est le prénom de votre meilleur ami ou meilleure amie d'enfance\u{a0}?" },
+    Question { id: "food", en: "What was your favorite food as a child?", fr: "Quel était votre plat préféré quand vous étiez enfant\u{a0}?" },
+    Question { id: "car", en: "What was the make of your first car?", fr: "Quelle était la marque de votre première voiture\u{a0}?" },
+    Question { id: "school", en: "What was the name of your first school?", fr: "Quel était le nom de votre première école\u{a0}?" },
 ];
 
 pub fn find(id: &str) -> Option<&'static Question> {
@@ -182,7 +182,7 @@ mod tests {
         for (s, q) in shared.iter().zip(CATALOG.iter()) {
             assert_eq!((s["id"].as_str(), s["en"].as_str(), s["fr"].as_str()), (Some(q.id), Some(q.en), Some(q.fr)));
         }
-        assert_eq!(text("car", Lang::Fr), "Quelle était la marque de votre première voiture ?");
+        assert_eq!(text("car", Lang::Fr), "Quelle était la marque de votre première voiture\u{a0}?");
         assert_eq!(text("car", Lang::En), "What was the make of your first car?");
     }
 
