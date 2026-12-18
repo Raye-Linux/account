@@ -84,15 +84,18 @@ pub enum SignUp {
 /// same time as a free one. A taken address gets a letter too, pointing its
 /// owner at the reset page; nothing on the screen tells the two apart.
 pub async fn start_signup(app: &Shared, email: &str, password: &str, name: &str) -> Result<SignUp> {
-    start_signup_with_next(app, email, password, name, None).await
+    start_signup_with_next(app, email, password, name, None, None).await
 }
 
+/// `questions`: the security questions of a web sign-up. Their verifier waits
+/// with the sign-up and becomes the account's when the address is confirmed.
 pub async fn start_signup_with_next(
     app: &Shared,
     email: &str,
     password: &str,
     name: &str,
     next: Option<&str>,
+    questions: Option<&crate::questions::Chosen>,
 ) -> Result<SignUp> {
     // Before the hash: this bucket is spent the same way for a free and a
     // taken address, so it says nothing, and a throttled try costs no Argon2.
@@ -101,6 +104,13 @@ pub async fn start_signup_with_next(
     }
     app.limits.record_mail_send("signup", email);
     let hash = crate::oauth::new_hash(app, password.to_owned()).await?;
+    // Also before the lookup, so a taken address costs the same time.
+    let questions = match questions {
+        Some(c) => Some((c.ids.clone(), crate::security_questions::new_verifier(app, c).await?)),
+        None => None,
+    };
+    let [q1, q2, q3] = questions.as_ref().map(|(ids, _)| ids.clone().map(Some)).unwrap_or_default();
+    let verifier = questions.map(|(_, v)| v);
     // An account whose address was never confirmed (made before sign-ups
     // needed it) does not hold the address either.
     let taken: Option<(Uuid,)> = sqlx::query_as("SELECT id FROM accounts WHERE email = $1 AND email_verified")
@@ -116,14 +126,18 @@ pub async fn start_signup_with_next(
     let mut tx = app.db.begin().await?;
     sqlx::query("DELETE FROM pending_signups WHERE expires_at < now()").execute(&mut *tx).await?;
     sqlx::query(
-        "INSERT INTO pending_signups (token_hash, email, password_hash, display_name, expires_at)
-         VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO pending_signups (token_hash, email, password_hash, display_name, expires_at, q1, q2, q3, questions_verifier)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
     )
     .bind(tokens::hash(&token))
     .bind(email)
     .bind(hash)
     .bind(name)
     .bind(OffsetDateTime::now_utc() + Duration::hours(VERIFY_TTL_HOURS))
+    .bind(q1)
+    .bind(q2)
+    .bind(q3)
+    .bind(verifier)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -214,25 +228,31 @@ pub async fn resend_signup(app: &Shared, email: &str, next: Option<&str>) -> Res
         app.post(email, mail::already_registered_letter(&link));
         return Ok(true);
     }
-    let pending: Option<(String, String)> = sqlx::query_as(
-        "SELECT password_hash, display_name FROM pending_signups WHERE email = $1 AND expires_at > now() ORDER BY created_at DESC LIMIT 1",
+    #[allow(clippy::type_complexity)]
+    let pending: Option<(String, String, Option<String>, Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT password_hash, display_name, q1, q2, q3, questions_verifier
+         FROM pending_signups WHERE email = $1 AND expires_at > now() ORDER BY created_at DESC LIMIT 1",
     )
     .bind(email)
     .fetch_optional(&app.db)
     .await?;
-    if let Some((password_hash, name)) = pending {
+    if let Some((password_hash, name, q1, q2, q3, verifier)) = pending {
         let token = random_token();
         let mut tx = app.db.begin().await?;
         sqlx::query("DELETE FROM pending_signups WHERE expires_at < now()").execute(&mut *tx).await?;
         sqlx::query(
-            "INSERT INTO pending_signups (token_hash, email, password_hash, display_name, expires_at)
-             VALUES ($1, $2, $3, $4, $5)",
+            "INSERT INTO pending_signups (token_hash, email, password_hash, display_name, expires_at, q1, q2, q3, questions_verifier)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         )
         .bind(tokens::hash(&token))
         .bind(email)
         .bind(password_hash)
         .bind(name)
         .bind(OffsetDateTime::now_utc() + Duration::hours(VERIFY_TTL_HOURS))
+        .bind(q1)
+        .bind(q2)
+        .bind(q3)
+        .bind(verifier)
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
@@ -245,13 +265,15 @@ pub async fn resend_signup(app: &Shared, email: &str, next: Option<&str>) -> Res
 /// a sign-up's, so the caller can try the address-confirmation tokens.
 pub async fn redeem_signup(db: &sqlx::PgPool, token: &str) -> Result<Option<std::result::Result<Uuid, Refused>>> {
     let mut tx = db.begin().await?;
-    let row: Option<(String, String, String, OffsetDateTime)> = sqlx::query_as(
-        "DELETE FROM pending_signups WHERE token_hash = $1 RETURNING email, password_hash, display_name, expires_at",
+    #[allow(clippy::type_complexity)]
+    let row: Option<(String, String, String, OffsetDateTime, Option<String>, Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
+        "DELETE FROM pending_signups WHERE token_hash = $1
+         RETURNING email, password_hash, display_name, expires_at, q1, q2, q3, questions_verifier",
     )
     .bind(tokens::hash(token))
     .fetch_optional(&mut *tx)
     .await?;
-    let Some((email, password_hash, name, expires_at)) = row else {
+    let Some((email, password_hash, name, expires_at, q1, q2, q3, verifier)) = row else {
         return Ok(None);
     };
     if expires_at < OffsetDateTime::now_utc() {
@@ -276,6 +298,16 @@ pub async fn redeem_signup(db: &sqlx::PgPool, token: &str) -> Result<Option<std:
     if done.rows_affected() == 0 {
         tx.commit().await?;
         return Ok(Some(Err(Refused::AddressTaken)));
+    }
+    if let (Some(q1), Some(q2), Some(q3), Some(verifier)) = (q1, q2, q3, verifier) {
+        sqlx::query("INSERT INTO recovery_questions (account_id, q1, q2, q3, verifier) VALUES ($1, $2, $3, $4, $5)")
+            .bind(id)
+            .bind(q1)
+            .bind(q2)
+            .bind(q3)
+            .bind(verifier)
+            .execute(&mut *tx)
+            .await?;
     }
     // The address has its owner now: other waiting sign-ups for it are void.
     sqlx::query("DELETE FROM pending_signups WHERE email = $1").bind(&email).execute(&mut *tx).await?;

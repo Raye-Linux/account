@@ -11,6 +11,8 @@ pub enum Error {
     Unauthorized,
     Forbidden,
     NotFound,
+    /// 409: the request is fine but the account is not in the state it needs.
+    Conflict(&'static str),
     TooMany,
     TooLarge,
     Unsupported(&'static str),
@@ -33,6 +35,7 @@ impl IntoResponse for Error {
             Error::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized", "sign in again"),
             Error::Forbidden => (StatusCode::FORBIDDEN, "forbidden", "not allowed"),
             Error::NotFound => (StatusCode::NOT_FOUND, "not_found", "not found"),
+            Error::Conflict(m) => (StatusCode::CONFLICT, "conflict", m),
             Error::TooMany => (StatusCode::TOO_MANY_REQUESTS, "slow_down", "too many requests"),
             Error::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "too_large", "too large"),
             Error::Unsupported(m) => (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported", m),

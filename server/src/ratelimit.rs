@@ -33,6 +33,12 @@ pub const RESET_IP: Rule = Rule { burst: 5.0, per_minute: 1.0 / 6.0 };
 /// strength of the second factor against guessing: 5, then one a minute.
 /// 20 tries an hour against 10^6 is a 1 in 50 000 chance over a year.
 pub const TOTP_ACCOUNT: Rule = Rule { burst: 5.0, per_minute: 1.0 };
+/// A PC reading the account's security questions: 10, then one a minute. It
+/// needs them once per sign-in, and the verifier is worth guessing against.
+pub const QUESTIONS_READ: Rule = Rule { burst: 10.0, per_minute: 1.0 };
+/// Saving security questions, from a PC or the website: 5, then one every
+/// 6 minutes. Each save is a 64 MiB Argon2id hash.
+pub const QUESTIONS_WRITE: Rule = Rule { burst: 5.0, per_minute: 1.0 / 6.0 };
 
 const EMAIL_CODE_SEND: Duration = Duration::from_secs(60);
 const EMAIL_CODE_DAY: Duration = Duration::from_secs(24 * 60 * 60);

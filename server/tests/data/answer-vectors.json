@@ -1,0 +1,19 @@
+{
+  "comment": "Security answer normalization. The same file is checked by raye-signind (Python) and raye-account-server (Rust): both must give these outputs.",
+  "cases": [
+    ["Rex", "rex"],
+    ["  rèx  ", "rex"],
+    ["REX!", "rex"],
+    ["Rex   the  Dog", "rex the dog"],
+    ["St. John's", "st john s"],
+    ["Montréal", "montreal"],
+    ["Ÿvette-Marie", "yvette marie"],
+    ["ﬁdo", "fido"],
+    ["Ｒｅｘ", "rex"],
+    ["École n°5", "ecole n 5"],
+    ["Ça\tva\nbien", "ca va bien"],
+    ["123 Main St", "123 main st"],
+    ["", ""],
+    ["  !!  ", ""]
+  ]
+}

@@ -13,6 +13,8 @@ mod oauth;
 pub mod otp;
 mod pages;
 mod profile;
+pub mod questions;
+mod security_questions;
 mod ratelimit;
 mod settings;
 mod store;
@@ -125,6 +127,7 @@ pub fn router(state: Shared) -> Router {
                 .layer(DefaultBodyLimit::max(AVATAR_UPLOAD_LIMIT)),
         )
         .route("/v1/me/export", get(me::export))
+        .route("/v1/me/recovery-questions", get(security_questions::get).put(security_questions::put))
         .route("/v1/me/profile", axum::routing::patch(profile::patch_api))
         .route("/v1/profiles/{handle}", get(profile::get_public))
         .route("/v1/me/delete", post(me::delete_account))
@@ -186,6 +189,7 @@ pub fn router(state: Shared) -> Router {
         .route("/account/photo", get(web::photo))
         .route("/account/security", get(web::security))
         .route("/account/security/password", post(web::change_password))
+        .route("/account/security/questions", post(security_questions::web_set))
         .route("/account/security/email-code", post(web::email_code_switch))
         .route("/account/security/totp/start", post(web::totp_start))
         .route("/account/security/totp/confirm", post(web::totp_confirm))

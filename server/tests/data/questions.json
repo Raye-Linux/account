@@ -1,0 +1,13 @@
+{
+  "comment": "Security question catalog. Ids are stable and shared by the installer, Settings, the sign-in screens and the Raye account server; devices store ids only.",
+  "questions": [
+    {"id": "pet", "en": "What was the name of your first pet?", "fr": "Quel était le nom de votre premier animal de compagnie ?"},
+    {"id": "city", "en": "In what city were you born?", "fr": "Dans quelle ville êtes-vous né ou née ?"},
+    {"id": "teacher", "en": "What was the name of your favourite teacher?", "fr": "Quel était le nom de votre enseignant ou enseignante préféré ?"},
+    {"id": "street", "en": "What was the name of the street you grew up on?", "fr": "Dans quelle rue avez-vous grandi ?"},
+    {"id": "friend", "en": "What is the first name of your childhood best friend?", "fr": "Quel est le prénom de votre meilleur ami ou meilleure amie d'enfance ?"},
+    {"id": "food", "en": "What was your favourite food as a child?", "fr": "Quel était votre plat préféré quand vous étiez enfant ?"},
+    {"id": "car", "en": "What was the make of your first car?", "fr": "Quelle était la marque de votre première voiture ?"},
+    {"id": "school", "en": "What was the name of your first school?", "fr": "Quel était le nom de votre première école ?"}
+  ]
+}

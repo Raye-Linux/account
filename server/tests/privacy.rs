@@ -195,3 +195,15 @@ fn every_table_cascades_from_the_account() {
         );
     }
 }
+
+/// Security questions (migration 0011): the page names the table, says the
+/// answers are only a hash, and the table cascades like the others.
+#[test]
+fn security_questions_are_on_the_page_and_cascade() {
+    let sql = include_str!("../migrations/0011_recovery_questions.sql");
+    assert!(sql.contains("CREATE TABLE recovery_questions"));
+    assert!(sql.contains("REFERENCES accounts (id) ON DELETE CASCADE"), "{sql}");
+    assert!(!sql.to_lowercase().contains("answer text"), "no column holds an answer: {sql}");
+    assert!(PAGE.contains("| `recovery_questions` |"), "the page names the table");
+    assert!(PAGE.contains("**Your security answers.** Only one Argon2id hash"));
+}

@@ -23,3 +23,11 @@ lto = "thin"
 codegen-units = 4
 strip = true
 panic = "abort"
+
+# Argon2id at 64 MiB (security answers) takes seconds unoptimized; the
+# tests hash often, so these two are optimized even in debug builds.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

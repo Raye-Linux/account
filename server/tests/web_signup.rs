@@ -18,6 +18,12 @@ async fn submit(app: &App, page: &str, email: &str, name: &str) -> (StatusCode, 
                 ("next", &hidden(page, "next")),
                 ("ts", &hidden(page, "ts")),
                 ("mac", &hidden(page, "mac")),
+                ("q1", "pet"),
+                ("q2", "city"),
+                ("q3", "teacher"),
+                ("a1", "Rex"),
+                ("a2", "Montréal"),
+                ("a3", "Mme Roy"),
             ],
         )
         .await;

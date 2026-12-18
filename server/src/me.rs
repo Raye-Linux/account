@@ -178,6 +178,8 @@ pub async fn export(State(app): State<Shared>, auth: AuthDevice) -> Result<Respo
     .bind(auth.account_id)
     .fetch_all(&app.db)
     .await?;
+    // Which questions were picked, never the verifier: it is only for a PC.
+    let questions = crate::security_questions::picked(&app, auth.account_id).await?;
     let body = json!({
         "exported_at": rfc3339(OffsetDateTime::now_utc()),
         "account": me,
@@ -192,6 +194,7 @@ pub async fn export(State(app): State<Shared>, auth: AuthDevice) -> Result<Respo
         "store_library": library.into_iter().map(|l| json!({
             "app_id": l.0, "source": l.1, "added_at": rfc3339(l.2),
         })).collect::<Vec<_>>(),
+        "security_questions": questions.map(|(ids, at)| json!({ "ids": ids, "updated_at": rfc3339(at) })),
     });
     Ok((
         [(header::CONTENT_DISPOSITION, "attachment; filename=\"raye-account.json\"")],

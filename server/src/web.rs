@@ -722,7 +722,7 @@ pub async fn overview(State(app): State<Shared>, MaybeWeb(who): MaybeWeb) -> Res
         name = escape(&w.name),
         email = escape(&w.email),
         a = tile("/account/info", tr(l, "Your info", "Vos informations"), tr(l, "Your name, photo and email.", "Votre nom, votre photo et votre adresse e-mail.")),
-        b = tile("/account/security", tr(l, "Security", "Sécurité"), tr(l, "Password, sign-in codes, passkeys.", "Mot de passe, codes de connexion, clés d'accès.")),
+        b = tile("/account/security", tr(l, "Security", "Sécurité"), tr(l, "Password, sign-in codes, passkeys, security questions.", "Mot de passe, codes de connexion, clés d'accès, questions de sécurité.")),
         c = tile(
             "/account/devices",
             tr(l, "Devices", "Appareils"),
@@ -751,6 +751,8 @@ fn done_note(l: Lang, d: &Done) -> String {
         Some("handle-taken") => return alert(tr(l, "That public name is taken. Pick another one.", "Ce nom public est déjà pris. Choisissez-en un autre.")),
         Some("photo-removed") => tr(l, "Your photo is removed.", "Votre photo est retirée."),
         Some("password") => tr(l, "Your password is changed. Other browsers are signed out.", "Votre mot de passe est changé. Les autres navigateurs sont déconnectés."),
+        Some("questions") => tr(l, "Your security questions are saved.", "Vos questions de sécurité sont enregistrées."),
+        Some("questions-bad") => return alert(tr(l, "Pick three different security questions and answer each one with letters or digits, up to 100 characters.", "Choisissez trois questions de sécurité différentes et répondez à chacune avec des lettres ou des chiffres, jusqu'à 100 caractères.")),
         Some("email-code") => tr(l, "Saved.", "Enregistré."),
         Some("totp-off") => tr(l, "The authenticator app is turned off.", "L'application d'authentification est désactivée."),
         Some("passkey") => tr(l, "Saved.", "Enregistré."),
@@ -967,6 +969,10 @@ pub async fn security(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(
         Ok(k) => k,
         Err(e) => return Error::from(e).into_response(),
     };
+    let questions_panel = match crate::security_questions::panel(&app, &w).await {
+        Ok(p) => p,
+        Err(e) => return e.into_response(),
+    };
     let csrf = csrf_field(&w);
     let switch = |on: bool, action: &str| {
         let (label, value) = if on { (tr(l, "Turn off", "Désactiver"), "off") } else { (tr(l, "Turn on", "Activer"), "on") };
@@ -1016,7 +1022,7 @@ pub async fn security(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(
          <label for=\"current\">{cur}</label><input id=\"current\" name=\"current\" type=\"password\" autocomplete=\"current-password\" maxlength=\"1024\" required>\
          <label for=\"password\">{new}</label><input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"new-password\" maxlength=\"1024\" required>\
          <label for=\"password2\">{new2}</label><input id=\"password2\" name=\"password2\" type=\"password\" autocomplete=\"new-password\" maxlength=\"1024\" required>\
-         <p class=\"hint\">{hint}</p><button type=\"submit\">{change}</button></form></section>\
+         <p class=\"hint\">{hint}</p><button type=\"submit\">{change}</button></form></section>{questions_panel}\
          <section class=\"panel\"><h2>{ec_t}</h2><p class=\"hint\">{ec_h}</p><p>{ec_s}</p>{ec_sw}</section>\
          <section class=\"panel\"><h2>{totp_t}</h2><p class=\"hint\">{totp_h}</p>{totp_html}</section>\
          <section class=\"panel\"><h2>{pk_t}</h2><p class=\"hint\">{pk_h}</p><ul class=\"list\">{key_rows}</ul>\
@@ -1286,7 +1292,7 @@ pub async fn privacy(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(d
         t = tr(l, "Privacy", "Confidentialité"),
         done = done_note(l, &d),
         dl_t = tr(l, "Download your data", "Télécharger vos données"),
-        dl_h = tr(l, "One file with everything this account holds: your profile, devices, settings and Store library.", "Un fichier avec tout ce que ce compte contient : profil, appareils, paramètres et bibliothèque du Store."),
+        dl_h = tr(l, "One file with everything this account holds: your profile, devices, settings, Store library and which security questions you picked (never the answers).", "Un fichier avec tout ce que ce compte contient : profil, appareils, paramètres, bibliothèque du Store et les questions de sécurité choisies (jamais les réponses)."),
         dl = tr(l, "Download", "Télécharger"),
         del_t = tr(l, "Close your account", "Fermer votre compte"),
         del_h = tr(l, "Your account and everything in it are deleted right away. Every PC is signed out. This can't be undone.", "Votre compte et tout ce qu'il contient sont supprimés tout de suite. Chaque PC est déconnecté. C'est définitif."),
@@ -1576,10 +1582,13 @@ mod tests {
 pub async fn signup_page(State(app): State<Shared>, lang: Lang, Query(q): Query<SignInQuery>) -> Response {
     let next = q.next.filter(|n| next_ok(n)).unwrap_or_else(|| "/account".into());
     let prefill = q.email.as_deref().and_then(crate::oauth::normalize_email).unwrap_or_default();
-    signup_form(&app, lang, &next, &prefill, "", None, StatusCode::OK)
+    signup_form(&app, lang, &next, &prefill, "", &[], None, StatusCode::OK)
 }
 
-fn signup_form(app: &Shared, lang: Lang, next: &str, email: &str, name: &str, error: Option<&str>, status: StatusCode) -> Response {
+/// `picked`: question ids to keep selected when the form comes back with an
+/// error. The answers and the password are never written back.
+#[allow(clippy::too_many_arguments)]
+fn signup_form(app: &Shared, lang: Lang, next: &str, email: &str, name: &str, picked: &[String], error: Option<&str>, status: StatusCode) -> Response {
     let ts = OffsetDateTime::now_utc().unix_timestamp();
     let mac = form_mac(app, "signup", "", ts, next);
     let body = format!(
@@ -1590,7 +1599,7 @@ fn signup_form(app: &Shared, lang: Lang, next: &str, email: &str, name: &str, er
          <label for=\"display_name\">{n}</label><input id=\"display_name\" name=\"display_name\" maxlength=\"64\" autocomplete=\"name\" required value=\"{nv}\">\
          <label for=\"email\">{e}</label><input id=\"email\" name=\"email\" type=\"email\" maxlength=\"254\" autocomplete=\"username\" required value=\"{ev}\">\
          <label for=\"password\">{pw}</label><input id=\"password\" name=\"password\" type=\"password\" minlength=\"10\" maxlength=\"1024\" autocomplete=\"new-password\" required>\
-         <button type=\"submit\" class=\"primary\">{go}</button></form>\
+         {questions}<button type=\"submit\" class=\"primary\">{go}</button></form>\
          <p class=\"aside\">{have} <a href=\"/signin?next={nq}\">{signin}</a></p>",
         title = tr(lang, "Create a Raye account", "Créer un compte Raye"),
         lead = tr(lang, "One account for Raye Linux, its website and Raye Community.", "Un compte pour Raye Linux, son site et Raye Community."),
@@ -1601,6 +1610,7 @@ fn signup_form(app: &Shared, lang: Lang, next: &str, email: &str, name: &str, er
         e = tr(lang, "Email", "Adresse e-mail"),
         ev = escape(email),
         pw = tr(lang, "Password (10 characters or more)", "Mot de passe (10 caractères ou plus)"),
+        questions = crate::security_questions::fields(lang, picked, true),
         go = tr(lang, "Create the account", "Créer le compte"),
         have = tr(lang, "Already have an account?", "Vous avez déjà un compte ?"),
         nq = escape(&crate::pages::urlencode(next)),
@@ -1623,12 +1633,25 @@ pub struct SignUpForm {
     ts: i64,
     #[serde(default)]
     mac: String,
+    #[serde(default)]
+    q1: String,
+    #[serde(default)]
+    q2: String,
+    #[serde(default)]
+    q3: String,
+    #[serde(default)]
+    a1: String,
+    #[serde(default)]
+    a2: String,
+    #[serde(default)]
+    a3: String,
 }
 
 /// `POST /signup`
 pub async fn signup_submit(State(app): State<Shared>, lang: Lang, ClientIp(ip): ClientIp, Form(f): Form<SignUpForm>) -> Response {
     let next = if next_ok(&f.next) { f.next.clone() } else { "/account".into() };
-    let again = |m: &str, status| signup_form(&app, lang, &next, f.email.trim(), f.display_name.trim(), Some(m), status);
+    let picked = [f.q1.clone(), f.q2.clone(), f.q3.clone()];
+    let again = |m: &str, status| signup_form(&app, lang, &next, f.email.trim(), f.display_name.trim(), &picked, Some(m), status);
     if !form_mac_ok(&app, "signup", "", f.ts, &f.next, &f.mac) {
         return again(tr(lang, "This page was open too long. Try again.", "Cette page est restée ouverte trop longtemps. Réessayez."), StatusCode::BAD_REQUEST);
     }
@@ -1644,8 +1667,14 @@ pub async fn signup_submit(State(app): State<Shared>, lang: Lang, ClientIp(ip): 
     if !crate::oauth::password_ok(&f.password) {
         return again(tr(lang, "The password needs at least 10 characters.", "Le mot de passe doit faire au moins 10 caractères."), StatusCode::BAD_REQUEST);
     }
+    let answers = [f.a1.clone(), f.a2.clone(), f.a3.clone()];
+    let chosen = match crate::questions::validate(&picked, &answers) {
+        Ok(c) => c,
+        Err(p) => return again(crate::security_questions::web_message(lang, p), StatusCode::BAD_REQUEST),
+    };
+    drop(answers);
     // taken or free, the same page: the owner of the address learns the rest by email
-    if let Err(e) = crate::email::start_signup_with_next(&app, &email, &f.password, f.display_name.trim(), Some(&next)).await {
+    if let Err(e) = crate::email::start_signup_with_next(&app, &email, &f.password, f.display_name.trim(), Some(&next), Some(&chosen)).await {
         return e.into_response();
     }
     let wait = app
@@ -1698,11 +1727,11 @@ pub async fn signup_resend(
     let next = if next_ok(&f.next) { f.next } else { "/account".into() };
     if !app.limits.take("signup-ip", &ip.to_string(), ratelimit::SIGN_UP_IP) {
         let msg = tr(lang, "Too many tries. Wait a few minutes and try again.", "Trop de tentatives. Attendez quelques minutes, puis réessayez.");
-        return signup_form(&app, lang, &next, "", "", Some(msg), StatusCode::TOO_MANY_REQUESTS);
+        return signup_form(&app, lang, &next, "", "", &[], Some(msg), StatusCode::TOO_MANY_REQUESTS);
     }
     let Some(email) = crate::email::read_resend_cookie(&app, &headers, "signup") else {
         let msg = tr(lang, "This page was open too long. Try again.", "Cette page est restée ouverte trop longtemps. Réessayez.");
-        return signup_form(&app, lang, &next, "", "", Some(msg), StatusCode::BAD_REQUEST);
+        return signup_form(&app, lang, &next, "", "", &[], Some(msg), StatusCode::BAD_REQUEST);
     };
     match crate::email::resend_signup(&app, &email, Some(&next)).await {
         Ok(true) => {

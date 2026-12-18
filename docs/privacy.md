@@ -19,7 +19,7 @@ and nothing asks twice.
 
 | | |
 |---|---|
-| Kept | your email address, your name, your picture, the settings on the list below, your app library, one row per PC, and hashes of your password and tokens |
+| Kept | your email address, your name, your picture, the settings on the list below, your app library, one row per PC, which three security questions you picked, and hashes of your password, your security answers and your tokens |
 | Not kept | your IP address, what you browse, your files, what you run, when you use your PC, or anything outside the list below |
 | Who can read it | you; and whoever runs the server, except for what is hashed or sealed |
 | Taking it with you | `GET /v1/me/export` gives the whole lot as one JSON file |
@@ -40,7 +40,7 @@ the account empties all of them in one statement.
 | `access_tokens` | SHA-256 of the token, which device, when it expires | 15-minute sessions, revocable at once |
 | `refresh_tokens` | SHA-256 of the token, which device, expiry, whether it was spent | 60-day sessions that rotate, so a copied one is detected |
 | `oauth_codes` | SHA-256 of the code, where it may be sent, the PKCE challenge, a 60-second expiry | one sign-in, in flight |
-| `pending_signups` | SHA-256 of the link, the address, the Argon2id hash of the chosen password, the name, a 24-hour expiry | a sign-up waiting for its address to be confirmed; removed when the link is opened or once expired |
+| `pending_signups` | SHA-256 of the link, the address, the Argon2id hash of the chosen password, the name, the ids of the security questions and the Argon2id hash of their answers (web sign-up), a 24-hour expiry | a sign-up waiting for its address to be confirmed; removed when the link is opened or once expired |
 | `signin_codes` | one per account: an HMAC of the 6-digit sign-in code (under a key the running server holds in memory only), a 10-minute expiry, the number of wrong tries | the code sent by email at sign-in; removed once used, after 5 wrong tries, or replaced by a new one |
 | `web_sessions` | SHA-256 of the cookie, a CSRF token, when the password or passkey was last proven, last seen, a 14-day expiry | being signed in on account.rayelinux.com; removed at sign-out, password change (other browsers) or expiry |
 | `passkeys` | the credential id, the public key and counter as the passkey library stores them, the name you gave it, when it was added and last used | signing in with a passkey; nothing that could be used to sign in elsewhere |
@@ -48,6 +48,7 @@ the account empties all of them in one statement.
 | `email_tokens` | SHA-256 of the link, the address it proves, a 24-hour expiry, whether it was spent | confirming your address |
 | `password_resets` | SHA-256 of the link, a 30-minute expiry, whether it was spent | resetting a forgotten password |
 | `totp_recovery_codes` | SHA-256 of each code, whether it was spent | getting back in without your phone |
+| `recovery_questions` | the ids of the three security questions you picked, one Argon2id **hash** of the three answers, when they were set | so a new Raye PC signed in to your account does not ask them again; never a way to sign in to or recover the account |
 
 ### What is never there in a readable form
 
@@ -63,6 +64,10 @@ the account empties all of them in one statement.
   last 30-second slot you used, kept so a code works once.
 - **Your private device key.** The server stores the public half. The private
   half never leaves your PC's keyring.
+- **Your security answers.** Only one Argon2id hash (64 MiB, three passes, a
+  salt) of the three answers together, once lowercased and stripped of
+  accents and punctuation. It goes only to a PC signed in to your account,
+  never into the export, and the website never shows it or the answers.
 
 ## The 161 settings that sync
 

@@ -32,6 +32,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 webauthn-rs = { version = "0.5", features = ["danger-allow-state-serialisation", "conditional-ui"] }
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 webauthn-rs-proto = "0.5"
+# Security-question answers are compared after NFKD, the same as on the PC.
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
