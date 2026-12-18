@@ -95,6 +95,39 @@ impl Shared {
         }
     }
 
+    /// What every sign-in does once it has tokens: keep them, mark this PC
+    /// signed in with a first sync to come, and start the sync units.
+    async fn adopt_sign_in(&self, server: String, secrets: crate::keyring::Secrets, device_name: String, raye_version: String) -> Result<(), String> {
+        {
+            let _guard = self.sync_lock.lock().await;
+            keyring::store(&server, &secrets).await.map_err(|_| "keyring".to_owned())?;
+            self.update(|s| {
+                let keep = (s.sync_off.clone(), s.apps_sync, s.profile_mode);
+                *s = State::default();
+                (s.sync_off, s.apps_sync, s.profile_mode) = keep;
+                s.server = server;
+                s.signed_in = true;
+                s.first_sync_pending = true;
+                s.device_name = device_name;
+                s.last_raye_version = raye_version;
+            });
+        }
+        systemctl(&["enable", "--now", "raye-account-watch.path", "raye-account-sync.timer"]);
+        Ok(())
+    }
+
+    /// The sign-in Raye Setup made during installation, if it left one.
+    pub async fn import_setup_signin(&self) {
+        let device = crate::device::current();
+        let outcome = crate::setup::import(&crate::setup::setup_file(), profile::uid(), |server, secrets| {
+            self.adopt_sign_in(server, secrets, device.name, device.raye_version)
+        })
+        .await;
+        if outcome == crate::setup::Import::Imported {
+            eprintln!("raye-accountd: signed in with the account chosen in Raye Setup");
+        }
+    }
+
     /// Exits once nobody has called for IDLE and no sign-in is waiting on the browser.
     pub async fn exit_when_idle(self: Arc<Self>) {
         loop {
@@ -309,20 +342,7 @@ impl Account {
             SignInError::Api(a) => code(&a).to_owned(),
             SignInError::Io(_) => "offline".to_owned(),
         })?;
-        {
-            let _guard = self.shared.sync_lock.lock().await;
-            keyring::store(&server, &secrets).await.map_err(|_| "keyring".to_owned())?;
-            self.shared.update(|s| {
-                let keep = (s.sync_off.clone(), s.apps_sync, s.profile_mode, s.server.clone());
-                *s = State::default();
-                (s.sync_off, s.apps_sync, s.profile_mode, s.server) = keep;
-                s.signed_in = true;
-                s.first_sync_pending = true;
-                s.device_name = device_name;
-                s.last_raye_version = raye_version;
-            });
-        }
-        systemctl(&["enable", "--now", "raye-account-watch.path", "raye-account-sync.timer"]);
+        self.shared.adopt_sign_in(server, secrets, device_name, raye_version).await?;
         self.shared.set_stage("syncing");
         let _ = Account::changed(emitter).await;
         match self.first_sync().await {
@@ -458,7 +478,7 @@ fn fetch_profile(state: &mut State, client: &mut Client) -> Result<bool, ApiErro
 }
 
 /// RAYE_ACCOUNT_BROWSER replaces xdg-open, for tests and the demo.
-fn open_browser(url: &str) -> Result<(), String> {
+pub(crate) fn open_browser(url: &str) -> Result<(), String> {
     let opener = std::env::var("RAYE_ACCOUNT_BROWSER").unwrap_or_else(|_| "xdg-open".into());
     std::process::Command::new(opener)
         .arg(url)

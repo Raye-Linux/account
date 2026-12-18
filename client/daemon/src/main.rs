@@ -4,13 +4,14 @@ mod keyring;
 mod local;
 mod profile;
 mod service;
+mod setup;
 mod signin;
 mod state;
 mod sync;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: raye-accountd [serve | sync | status | --version]";
+const USAGE: &str = "usage: raye-accountd [serve | sync | status | setup-signin ... | --version]";
 
 fn main() -> ExitCode {
     let cmd = std::env::args().nth(1).unwrap_or_else(|| "serve".into());
@@ -25,6 +26,7 @@ fn main() -> ExitCode {
         "serve" => rt.block_on(serve()),
         "sync" => rt.block_on(call("SyncNow")),
         "status" => rt.block_on(call("State")),
+        "setup-signin" => rt.block_on(setup::run(&std::env::args().skip(2).collect::<Vec<_>>())),
         "--version" => {
             println!("raye-accountd {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -49,7 +51,10 @@ async fn serve() -> ExitCode {
     match conn {
         Ok(_conn) => {
             let startup = shared.clone();
-            tokio::spawn(async move { startup.refresh_device_version().await });
+            tokio::spawn(async move {
+                startup.import_setup_signin().await;
+                startup.refresh_device_version().await
+            });
             shared.exit_when_idle().await;
             ExitCode::SUCCESS
         }

@@ -28,7 +28,7 @@ trait User {
     fn icon_file(&self) -> zbus::Result<String>;
 }
 
-fn uid() -> u32 {
+pub(crate) fn uid() -> u32 {
     use std::os::unix::fs::MetadataExt;
     std::fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(u32::MAX)
 }
