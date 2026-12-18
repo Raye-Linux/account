@@ -119,7 +119,8 @@ impl Shared {
     /// The sign-in Raye Setup made during installation, if it left one.
     pub async fn import_setup_signin(&self) {
         let device = crate::device::current();
-        let outcome = crate::setup::import(&crate::setup::setup_file(), profile::uid(), |server, secrets| {
+        let signed_in = self.snapshot().signed_in;
+        let outcome = crate::setup::import_unless_signed_in(&crate::setup::setup_file(), profile::uid(), signed_in, |server, secrets| {
             self.adopt_sign_in(server, secrets, device.name, device.raye_version)
         })
         .await;

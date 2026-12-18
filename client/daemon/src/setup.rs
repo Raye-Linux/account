@@ -237,6 +237,40 @@ pub enum Import {
     Malformed,
     /// Not a regular file of this user, or readable by others: not used.
     Refused,
+    /// This PC is already signed in (perhaps by hand to another account):
+    /// the old Setup sign-in is deleted, never taken.
+    AlreadySignedIn,
+}
+
+/// `import`, unless this PC is already signed in: then Setup's file (if it
+/// is this user's) is deleted without being read, so it can never replace
+/// an account signed in later and mix its data on the first sync.
+pub async fn import_unless_signed_in<F, Fut>(path: &Path, uid: u32, signed_in: bool, adopt: F) -> Import
+where
+    F: FnOnce(String, Secrets) -> Fut,
+    Fut: Future<Output = Result<(), String>>,
+{
+    if !signed_in {
+        return import(path, uid, adopt).await;
+    }
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_file() && meta.uid() == uid => {
+            let _ = std::fs::remove_file(path);
+            eprintln!("raye-accountd: already signed in; the sign-in from Setup was deleted, not used");
+            Import::AlreadySignedIn
+        }
+        Ok(_) => Import::Refused,
+        Err(_) => Import::NoFile,
+    }
+}
+
+/// https only, except this machine (lab tests): tokens never travel in clear.
+fn trusted_server(server: &str) -> bool {
+    if server.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = server.strip_prefix("http://127.0.0.1") else { return false };
+    rest.is_empty() || rest.starts_with(':') || rest.starts_with('/')
 }
 
 #[derive(Deserialize)]
@@ -279,7 +313,7 @@ where
     };
     let parsed = serde_json::from_slice::<SetupFile>(&bytes)
         .ok()
-        .filter(|f| f.server.starts_with("https://") || f.server.starts_with("http://"))
+        .filter(|f| trusted_server(&f.server))
         .filter(|f| f.secrets.signing_key().is_some());
     let Some(file) = parsed else {
         eprintln!("raye-accountd: {} is not a sign-in file; deleted", path.display());
@@ -429,6 +463,39 @@ mod tests {
         assert_eq!(*seen.lock().unwrap(), Some(("https://account.example".into(), "REFRESH-SECRET".into())));
         assert!(!p.exists());
         assert_eq!(import(&p, uid(), adopt_ok(seen)).await, Import::NoFile);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_pc_already_signed_in_never_takes_the_setup_file() {
+        let d = tmp_dir();
+        let p = setup_file_in(&d, &good_body(), 0o600);
+        let seen: Seen = Arc::default();
+        let r = import_unless_signed_in(&p, uid(), true, adopt_ok(seen.clone())).await;
+        assert_eq!(r, Import::AlreadySignedIn);
+        assert_eq!(*seen.lock().unwrap(), None, "the account signed in by hand stays");
+        assert!(!p.exists(), "the old Setup sign-in is not kept for later");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_pc_not_signed_in_takes_the_setup_file() {
+        let d = tmp_dir();
+        let p = setup_file_in(&d, &good_body(), 0o600);
+        let seen: Seen = Arc::default();
+        assert_eq!(import_unless_signed_in(&p, uid(), false, adopt_ok(seen.clone())).await, Import::Imported);
+        assert!(seen.lock().unwrap().is_some());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_plain_http_server_in_the_setup_file_is_refused() {
+        let d = tmp_dir();
+        let body = good_body().replace("https://account.example", "http://account.example");
+        let p = setup_file_in(&d, &body, 0o600);
+        let seen: Seen = Arc::default();
+        assert_eq!(import(&p, uid(), adopt_ok(seen.clone())).await, Import::Malformed);
+        assert_eq!(*seen.lock().unwrap(), None);
         std::fs::remove_dir_all(d).unwrap();
     }
 
