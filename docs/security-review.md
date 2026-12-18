@@ -314,6 +314,30 @@ in the throwaway database, and the log had zero "too many clients".
 | a table stops cascading from the account | `every_table_cascades_from_the_account` |
 | the password column holds a password | `the_password_is_only_ever_a_hash` |
 
+### Security questions (Raye 3.0), proved red on 2026-12-18
+
+Stored as one Argon2id verifier (64 MiB, t=3, p=1) over the three normalized
+answers; `GET /v1/me/recovery-questions` hands it only to a PC signed in to
+the same account, `PUT` sets it once (409 after), and the Security page
+changes it with the password. No route signs in or recovers with it. Each
+regression below was applied, `--lib`, `questions` and `web_signup` run, and
+the file restored with git.
+
+| Break this | These go red |
+|---|---|
+| PUT may replace existing questions | `a_pc_reads_and_sets_only_its_own_account_questions_once` |
+| GET returns another account's row | `a_pc_reads_and_sets_only_its_own_account_questions_once` |
+| no read limit / no write limit | `the_device_api_is_rate_limited_per_account` |
+| Security page skips the password | `the_security_page_changes_the_questions_only_with_the_password`, `wrong_passwords_on_the_security_page_are_rate_limited` |
+| no wrong-password bucket / no CSRF check | `wrong_passwords_on_the_security_page_are_rate_limited` / `the_security_page_changes_the_questions_only_with_the_password` |
+| web sign-up without questions | `a_web_signup_without_good_questions_is_refused_without_echoing_answers` |
+| confirmed sign-up drops the questions | `a_web_signup_keeps_a_verifier_and_never_the_answers` |
+| export holds the verifier / forgets the ids | `the_export_lists_the_questions_but_never_the_verifier` |
+| no marks dropped / NFD instead of NFKD | `normalization_matches_the_shared_vectors` (+ the cross-check with the PC's verifier) |
+| duplicates, long or empty answers let through | `validation_refuses_what_the_contract_refuses` and the API/web refusal tests |
+| verify accepts weaker parameters | `verify_refuses_other_parameters` |
+| `Debug` prints the answers | `debug_output_hides_the_answers` |
+
 ## The privacy page is tied to the code
 
 `docs/privacy.md` says what an account keeps. `server/tests/privacy.rs` (7
