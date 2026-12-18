@@ -2,6 +2,7 @@ raye-account (1.0.3) resolute; urgency=medium
 
   * Raye 3.0: the Raye account keeps your security questions so a new PC
     does not ask them again.
+  * Raye Setup can sign in to your Raye account during installation.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Fri, 18 Dec 2026 03:40:00 +0000
 
