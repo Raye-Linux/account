@@ -1232,6 +1232,21 @@ pub async fn new_recovery(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Fo
 
 // ----------------------------------------------------------------- devices
 
+/// What the devices page calls a PC's version: the release name from the
+/// `raye-base` package number the PC reports, then that number. Anything that
+/// is not a 1.0.N package number is shown as the package alone.
+fn release_label(version: &str) -> String {
+    let patch = version
+        .strip_prefix("1.0.")
+        .map(|rest| rest.chars().take_while(char::is_ascii_digit).collect::<String>())
+        .and_then(|digits| digits.parse::<u32>().ok());
+    match patch {
+        Some(n) if n >= 37 => format!("Raye 3.0 (base {version})"),
+        Some(_) => format!("Raye 2.0 (base {version})"),
+        None => format!("base {version}"),
+    }
+}
+
 pub async fn devices(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(d): Query<Done>) -> Response {
     let Some(w) = who else { return to_signin("/account/devices") };
     let l = w.lang;
@@ -1244,12 +1259,12 @@ pub async fn devices(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Query(d
         .iter()
         .map(|d| {
             format!(
-                "<li><span><strong>{name}</strong><span class=\"hint\">{model} · Raye {ver} · {seen} {when}</span></span>\
+                "<li><span><strong>{name}</strong><span class=\"hint\">{model} · {ver} · {seen} {when}</span></span>\
                  <form method=\"post\" action=\"/account/devices/{id}/remove\" class=\"inline\">{csrf}\
                  <button type=\"submit\" class=\"secondary\">{out}</button></form></li>",
                 name = escape(&d.name),
                 model = escape(&d.model),
-                ver = escape(&d.raye_version),
+                ver = escape(&release_label(&d.raye_version)),
                 seen = tr(l, "last seen", "vu le"),
                 when = escape(&d.last_seen_at.replace('T', " ").chars().take(16).collect::<String>()),
                 id = d.id,
@@ -1556,6 +1571,19 @@ pub async fn script() -> impl IntoResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pc_shows_its_release_and_its_base_package() {
+        assert_eq!(release_label("1.0.40"), "Raye 3.0 (base 1.0.40)");
+        assert_eq!(release_label("1.0.37"), "Raye 3.0 (base 1.0.37)");
+        assert_eq!(release_label("1.0.100"), "Raye 3.0 (base 1.0.100)");
+        assert_eq!(release_label("1.0.36"), "Raye 2.0 (base 1.0.36)");
+        assert_eq!(release_label("1.0.9+raye1"), "Raye 2.0 (base 1.0.9+raye1)");
+        assert_eq!(release_label("1.0.40~beta1"), "Raye 3.0 (base 1.0.40~beta1)");
+        assert_eq!(release_label("26.04"), "base 26.04");
+        assert_eq!(release_label("0.1"), "base 0.1");
+        assert_eq!(release_label("0"), "base 0");
+    }
 
     #[test]
     fn next_stays_on_the_site() {
