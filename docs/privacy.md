@@ -364,6 +364,13 @@ stranger could use to open the PC.
 | `raye-settingsrc` | `WindowsImport` | `Offered` | remembers that this PC already offered to bring files over from Windows |
 | `kcminputrc (written by KWin)` | `Libinput/<vendorId>/<productId>/<deviceName>` | `clickMethodAreas` | set per mouse or touchpad: KWin keeps it under the device's own ids, and another PC has another touchpad |
 | `kcminputrc (written by KWin)` | `Libinput/<vendorId>/<productId>/<deviceName>` | `clickMethodClickfinger` | set per mouse or touchpad: KWin keeps it under the device's own ids, and another PC has another touchpad |
+| `kscreenlockerrc` | `Greeter/LnF/General` | `showClock` | a lock screen choice, not synced yet |
+| `kscreenlockerrc` | `Greeter/LnF/General` | `showDate` | a lock screen choice, not synced yet |
+| `kscreenlockerrc` | `Greeter/LnF/General` | `showMediaControls` | a lock screen choice, not synced yet |
+| `kwinrc` | `Wayland` | `VirtualKeyboardEnabled` | goes with the on-screen keyboard, a program installed on this PC |
+| `raye-settingsrc` | `Window` | `SizeVersion` | the size of the Settings window on this screen |
+| `rayeshellrc` | `Desktop` | `AddNewApps` | shortcuts for the apps installed on this PC; not synced yet |
+| `rayeshellrc` | `Taskbar` | `Position` | Settings moves the Plasma panel at the same time: the value alone would open Start on another edge than the taskbar |
 
 Changed through a tool or D-Bus rather than a config key, and not synced:
 

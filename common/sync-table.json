@@ -1747,6 +1747,48 @@
    "group": "Libinput/<vendorId>/<productId>/<deviceName>",
    "key": "clickMethodClickfinger",
    "why": "set per mouse or touchpad: KWin keeps it under the device's own ids, and another PC has another touchpad"
+  },
+  {
+   "file": "kscreenlockerrc",
+   "group": "Greeter/LnF/General",
+   "key": "showClock",
+   "why": "a lock screen choice, not synced yet"
+  },
+  {
+   "file": "kscreenlockerrc",
+   "group": "Greeter/LnF/General",
+   "key": "showDate",
+   "why": "a lock screen choice, not synced yet"
+  },
+  {
+   "file": "kscreenlockerrc",
+   "group": "Greeter/LnF/General",
+   "key": "showMediaControls",
+   "why": "a lock screen choice, not synced yet"
+  },
+  {
+   "file": "kwinrc",
+   "group": "Wayland",
+   "key": "VirtualKeyboardEnabled",
+   "why": "goes with the on-screen keyboard, a program installed on this PC"
+  },
+  {
+   "file": "raye-settingsrc",
+   "group": "Window",
+   "key": "SizeVersion",
+   "why": "the size of the Settings window on this screen"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Desktop",
+   "key": "AddNewApps",
+   "why": "shortcuts for the apps installed on this PC; not synced yet"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "Position",
+   "why": "Settings moves the Plasma panel at the same time: the value alone would open Start on another edge than the taskbar"
   }
  ],
  "sites": {
@@ -2131,7 +2173,8 @@
    "rayeshellrc|Taskbar|AlignIcons",
    "rayeshellrc|Taskbar|AutoHide",
    "rayeshellrc|Taskbar|SmallButtons",
-   "rayeshellrc|Taskbar|RecentSearches"
+   "rayeshellrc|Taskbar|RecentSearches",
+   "rayeshellrc|Taskbar|Position"
   ],
   "backends/textinput.cpp:\"InputMethod\"": [
    "kwinrc|Wayland|InputMethod"
@@ -2198,6 +2241,24 @@
   "qml/pages/devices/TouchpadPage.qml:index === 1 ? \"scrollEdge\" : \"scrollTwoFinger\"": [
    "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|scrollEdge",
    "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|scrollTwoFinger"
+  ],
+  "backends/lockscreen.cpp:key": [
+   "kscreenlockerrc|Greeter/LnF/General|showClock",
+   "kscreenlockerrc|Greeter/LnF/General|showDate",
+   "kscreenlockerrc|Greeter/LnF/General|showMediaControls"
+  ],
+  "backends/startsettings.cpp:\"AddNewApps\"": [
+   "rayeshellrc|Desktop|AddNewApps"
+  ],
+  "backends/textinput.cpp:\"VirtualKeyboardEnabled\"": [
+   "kwinrc|Wayland|VirtualKeyboardEnabled"
+  ],
+  "modulehost.cpp:\"SizeVersion\"": [
+   "raye-settingsrc|Window|SizeVersion"
+  ],
+  "qml/pages/devices/TouchpadPage.qml:checked ? \"pointerAccelerationProfileAdaptive\" : \"pointerAccelerationProfileFlat\"": [
+   "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|pointerAccelerationProfileAdaptive",
+   "kcminputrc (written by KWin)|Libinput/<vendorId>/<productId>/<deviceName>|pointerAccelerationProfileFlat"
   ]
  },
  "not_in_files": {
