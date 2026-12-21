@@ -38,5 +38,6 @@ InfoBar {
     severity: code === "offline" ? "warning" : "error"
     title: _text[0]
     message: _text[1]
-    onClosed: code = ""
+    // another error is another message
+    onCodeChanged: dismissed = false
 }

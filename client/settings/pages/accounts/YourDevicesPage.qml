@@ -17,7 +17,11 @@ PageScaffold {
              { text: i18nc("@title settings page", "Raye account"), target: "accounts/raye-account" },
              { text: i18nc("@title settings page", "Your devices") }]
 
-    Component.onCompleted: RayeAccount.loadDevices()
+    // without an account there is no list to ask for: asking anyway came
+    // back as "This PC was signed out"
+    readonly property bool signedIn: RayeAccount.signedIn
+    onSignedInChanged: if (signedIn) RayeAccount.loadDevices()
+    Component.onCompleted: if (signedIn && !RayeAccount.devicesLoading) RayeAccount.loadDevices()
 
     Connections {
         target: RayeAccount
@@ -51,7 +55,7 @@ PageScaffold {
 
     Repeater {
         // this PC first, then the most recently seen
-        model: RayeAccount.devices.slice().sort((a, b) => (b.this_device - a.this_device)
+        model: (page.signedIn ? RayeAccount.devices : []).slice().sort((a, b) => (b.this_device - a.this_device)
                                                 || b.last_seen_at.localeCompare(a.last_seen_at))
         delegate: Card {
             required property var modelData
@@ -72,8 +76,23 @@ PageScaffold {
     }
 
     EmptyState {
+        objectName: "signInFirst"
         Layout.fillWidth: true
-        visible: !RayeAccount.devicesLoading && RayeAccount.devices.length === 0 && page.failure === ""
+        visible: RayeAccount.loaded && !page.signedIn
+        iconName: "computer"
+        title: i18nc("@label", "Sign in with a Raye account")
+        message: i18nc("@info", "See your PCs in one list and sign out one you no longer have.")
+        Button {
+            accent: true
+            text: i18nc("@action:button", "Sign in")
+            onClicked: Router.navigate("accounts/raye-account")
+        }
+    }
+
+    EmptyState {
+        objectName: "noDevices"
+        Layout.fillWidth: true
+        visible: page.signedIn && !RayeAccount.devicesLoading && RayeAccount.devices.length === 0 && page.failure === ""
         iconName: "computer"
         title: i18nc("@info", "No devices")
         message: i18nc("@info", "Sign in on a PC and it shows up here.")
@@ -82,7 +101,7 @@ PageScaffold {
     Text {
         Layout.fillWidth: true
         Layout.topMargin: Theme.s4
-        visible: RayeAccount.devices.length > 0
+        visible: page.signedIn && RayeAccount.devices.length > 0
         text: i18nc("@info", "A PC you remove is signed out the next time it goes online. Its settings stay on it.")
         font: Theme.caption
         color: Theme.textSecondary
