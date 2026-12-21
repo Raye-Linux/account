@@ -1,0 +1,702 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: raye-account-pages\n"
+"Language: hu\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Can't reach your Raye account"
+msgstr "Nem érhető el a Raye-fiók"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Check your internet connection. Your settings sync when you're back online."
+msgstr "Ellenőrizze az internetkapcsolatot. A beállítások szinkronizálódnak, amikor újra online lesz."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Sign in again"
+msgstr "Bejelentkezés újra"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "This PC was signed out of your Raye account."
+msgstr "Ezt a számítógépet kijelentkeztették a Raye-fiókjából."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Sign-in took too long"
+msgstr "A bejelentkezés túl sokáig tartott"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Start again when you're ready."
+msgstr "Kezdje újra, amikor készen áll."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Couldn't keep you signed in"
+msgstr "Nem sikerült bejelentkezve tartani"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "The wallet that stores passwords on this PC didn't answer."
+msgstr "A jelszavakat ezen a számítógépen tároló jelszótár nem válaszolt."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "No web browser found"
+msgstr "Nem található webböngésző"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Install a web browser to sign in."
+msgstr "A bejelentkezéshez telepítsen egy webböngészőt."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Raye account isn't installed"
+msgstr "A Raye-fiók nincs telepítve"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Install updates, then try again."
+msgstr "Telepítse a frissítéseket, majd próbálja újra."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Couldn't change your picture or name on this PC"
+msgstr "Nem sikerült módosítani a képét vagy nevét ezen a számítógépen"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Try again from Your info."
+msgstr "Próbálja újra az Ön adatai lapról."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "This picture is too big"
+msgstr "Ez a kép túl nagy"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Choose a picture under 2 MB."
+msgstr "Válasszon 2 MB-nál kisebb képet."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Already signing in"
+msgstr "A bejelentkezés már folyamatban van"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Finish in your browser, or cancel and start again."
+msgstr "Fejezze be a böngészőben, vagy szakítsa meg, és kezdje újra."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Something went wrong"
+msgstr "Hiba történt"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Try again in a few minutes."
+msgstr "Próbálja újra néhány perc múlva."
+
+# Machine translation (2026-12), please review.
+msgctxt "@title settings category"
+msgid "Accounts"
+msgstr "Fiókok"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title settings page"
+msgid "Raye account"
+msgstr "Raye-fiók"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Finish in your browser"
+msgstr "Fejezze be a böngészőben"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Sign in with a Raye account"
+msgstr "Bejelentkezés Raye-fiókkal"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "This page updates when you're done."
+msgstr "Ez a lap frissül, amikor végzett."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your settings and apps on all your PCs. Raye works the same without one."
+msgstr "A beállításai és alkalmazásai minden számítógépén. A Raye fiók nélkül is ugyanúgy működik."
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Create account"
+msgstr "Fiók létrehozása"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Sign in"
+msgstr "Bejelentkezés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "Mégse"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "With a Raye account"
+msgstr "Raye-fiókkal"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Your settings follow you"
+msgstr "A beállításai követik Önt"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Theme, accent color, wallpaper, language and accessibility, on every PC you sign in to."
+msgstr "Téma, kiemelőszín, háttérkép, nyelv és akadálymentesítés minden számítógépen, amelyre bejelentkezik."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Your apps in the Store"
+msgstr "Az alkalmazásai az Áruházban"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "See what's installed on your other PCs and get it here in one click."
+msgstr "Megnézheti, mi van telepítve a többi számítógépén, és egy kattintással ide is letöltheti."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Your devices"
+msgstr "Az eszközei"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "See your PCs in one list and sign out one you no longer have."
+msgstr "Egy listában láthatja a számítógépeit, és kijelentkeztetheti, amelyik már nincs meg."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label kind of account"
+msgid "Raye account"
+msgstr "Raye-fiók"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Your info"
+msgstr "Az Ön adatai"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Use my account's picture and name on this PC"
+msgstr "A fiókom képének és nevének használata ezen a számítógépen"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Shown on the lock screen and in Start. Your sign-in name doesn't change."
+msgstr "A zárolási képernyőn és a Start menüben jelenik meg. A bejelentkezési név nem változik."
+
+# Machine translation (2026-12), please review.
+msgctxt "@item"
+msgid "Picture and name"
+msgstr "Kép és név"
+
+# Machine translation (2026-12), please review.
+msgctxt "@item"
+msgid "Picture only"
+msgstr "Csak a kép"
+
+# Machine translation (2026-12), please review.
+msgctxt "@item"
+msgid "Name only"
+msgstr "Csak a név"
+
+# Machine translation (2026-12), please review.
+msgctxt "@item"
+msgid "Neither"
+msgstr "Egyik sem"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Name"
+msgstr "Név"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Change"
+msgstr "Módosítás"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Picture"
+msgstr "Kép"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your other devices get it too"
+msgstr "A többi eszköze is megkapja"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Choose a picture"
+msgstr "Kép választása"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Settings and devices"
+msgstr "Beállítások és eszközök"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title settings page"
+msgid "Raye backup"
+msgstr "Raye biztonsági mentés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Choose what syncs and remember your apps"
+msgstr "Kiválaszthatja, mi szinkronizálódjon, és megjegyeztetheti az alkalmazásait"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title settings page"
+msgid "Your devices"
+msgstr "Az eszközei"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "The PCs signed in to your account"
+msgstr "A fiókjába bejelentkezett számítógépek"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Sign-in"
+msgstr "Bejelentkezés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Sign out on this PC"
+msgstr "Kijelentkezés ezen a számítógépen"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your settings stay on this PC and stop syncing."
+msgstr "A beállításai ezen a számítógépen maradnak, és nem szinkronizálódnak tovább."
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Sign out"
+msgstr "Kijelentkezés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title:window"
+msgid "Change your name"
+msgstr "Név módosítása"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Save"
+msgstr "Mentés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title:window"
+msgid "Sign out of your Raye account?"
+msgstr "Kijelentkezik a Raye-fiókjából?"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your settings stay on this PC and stop syncing. You can keep the picture and name your account gave this PC, or put back the ones it had before."
+msgstr "A beállításai ezen a számítógépen maradnak, és nem szinkronizálódnak tovább. Megtarthatja a fiókjától kapott képet és nevet, vagy visszaállíthatja a korábbiakat."
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Put them back and sign out"
+msgstr "Visszaállítás és kijelentkezés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title:window"
+msgid "Choose a picture"
+msgstr "Kép választása"
+
+# Machine translation (2026-12), please review.
+msgctxt "@item file type"
+msgid "Pictures (*.jpg *.jpeg *.png *.webp)"
+msgstr "Képek (*.jpg *.jpeg *.png *.webp)"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Not synced yet"
+msgstr "Még nincs szinkronizálva"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info %1 is a time"
+msgid "Last synced today at %1"
+msgstr "Utoljára szinkronizálva ma, %1"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info %1 is a date, %2 a time"
+msgid "Last synced %1 at %2"
+msgstr "Utoljára szinkronizálva: %1, %2"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Syncing…"
+msgstr "Szinkronizálás…"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Sync now"
+msgstr "Szinkronizálás most"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Remember my preferences"
+msgstr "Beállítások megjegyzése"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Personalization"
+msgstr "Személyre szabás"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Theme, colors, accent color and wallpaper"
+msgstr "Téma, színek, kiemelőszín és háttérkép"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Taskbar"
+msgstr "Tálca"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Pinned apps, size and alignment of the taskbar"
+msgstr "Rögzített alkalmazások, a tálca mérete és igazítása"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Language preferences"
+msgstr "Nyelvi beállítások"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Display language, formats and keyboard layouts"
+msgstr "Megjelenítési nyelv, formátumok és billentyűzetkiosztások"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Accessibility"
+msgstr "Akadálymentesítés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Text size, cursor, keyboard and mouse keys, magnifier, color filters"
+msgstr "Szövegméret, kurzor, billentyűzet és egérbillentyűk, nagyító, színszűrők"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Other settings"
+msgstr "Egyéb beállítások"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Sound, notifications, power, privacy, default apps, multitasking and more"
+msgstr "Hang, értesítések, energiaellátás, adatvédelem, alapértelmezett alkalmazások, többfeladatos működés és egyebek"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Passwords and Wi-Fi networks"
+msgstr "Jelszavak és Wi-Fi-hálózatok"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Coming later. They will be encrypted on this PC so only your devices can read them."
+msgstr "Később érkezik. Ezen a számítógépen titkosítjuk őket, így csak az Ön eszközei tudják elolvasni."
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Apps"
+msgstr "Alkalmazások"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Remember my apps"
+msgstr "Alkalmazások megjegyzése"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Lists the apps on this PC in your Store library, so you can install them on your other PCs."
+msgstr "Az Áruház könyvtárában felsorolja a számítógépen lévő alkalmazásokat, így telepítheti őket a többi számítógépére."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info last seen"
+msgid "Last seen %1 minute ago"
+msgid_plural "Last seen %1 minutes ago"
+msgstr[0] "Utoljára aktív %1 perce"
+msgstr[1] "Utoljára aktív %1 perce"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info last seen"
+msgid "Last seen %1 hour ago"
+msgid_plural "Last seen %1 hours ago"
+msgstr[0] "Utoljára aktív %1 órája"
+msgstr[1] "Utoljára aktív %1 órája"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "%1 app"
+msgid_plural "%1 apps"
+msgstr[0] "%1 alkalmazás"
+msgstr[1] "%1 alkalmazás"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info last seen"
+msgid "Active now"
+msgstr "Most aktív"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info %1 is a date"
+msgid "Last seen %1"
+msgstr "Utoljára aktív: %1"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info %1 is a version"
+msgid "Raye %1"
+msgstr "Raye %1"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label %1 is the PC's name"
+msgid "%1 (this PC)"
+msgstr "%1 (ez a számítógép)"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "Eltávolítás"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "No devices"
+msgstr "Nincsenek eszközök"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Sign in on a PC and it shows up here."
+msgstr "Jelentkezzen be egy számítógépen, és megjelenik itt."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "A PC you remove is signed out the next time it goes online. Its settings stay on it."
+msgstr "Az eltávolított számítógép a következő online állapotakor kijelentkezik. A beállításai rajta maradnak."
+
+# Machine translation (2026-12), please review.
+msgctxt "@title:window"
+msgid "Sign out this PC?"
+msgstr "Kijelentkezteti ezt a számítógépet?"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title:window %1 is a PC's name"
+msgid "Remove %1?"
+msgstr "Eltávolítja ezt: %1?"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "This PC stops syncing with your Raye account. Its settings stay here."
+msgstr "Ez a számítógép nem szinkronizál tovább a Raye-fiókjával. A beállításai itt maradnak."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "It's signed out of your Raye account and stops syncing."
+msgstr "Kijelentkezik a Raye-fiókjából, és nem szinkronizál tovább."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Syncing your settings"
+msgstr "A beállítások szinkronizálása"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Sign in or create your account on the page that just opened. New account? Open the link in the email we send, then sign in on that same page."
+msgstr "Jelentkezzen be, vagy hozza létre a fiókját az imént megnyílt lapon. Új fiók? Nyissa meg az általunk küldött e-mailben lévő hivatkozást, majd jelentkezzen be ugyanazon a lapon."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your settings and picture are going to your Raye account. This takes a few seconds."
+msgstr "A beállításai és a képe átkerülnek a Raye-fiókjába. Ez néhány másodpercig tart."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Which settings do you want to keep?"
+msgstr "Mely beállításokat szeretné megtartani?"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title:window"
+msgid "Which settings do you want to keep?"
+msgstr "Mely beállításokat szeretné megtartani?"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your Raye account already has settings, and %1 is different on this PC."
+msgid_plural "Your Raye account already has settings, and %1 are different on this PC."
+msgstr[0] "A Raye-fiókjában már vannak beállítások, és %1 eltér ezen a számítógépen."
+msgstr[1] "A Raye-fiókjában már vannak beállítások, és %1 eltér ezen a számítógépen."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your Raye account already has settings from another PC, and %1 of them is different here. Keep this PC's and they go to your account, or use your account's and this PC changes to match. Your picture goes with the choice."
+msgid_plural "Your Raye account already has settings from another PC, and %1 of them are different here. Keep this PC's and they go to your account, or use your account's and this PC changes to match. Your picture goes with the choice."
+msgstr[0] "A Raye-fiókjában már vannak beállítások egy másik számítógépről, és %1 eltér itt. Ha ennek a számítógépnek a beállításait tartja meg, azok bekerülnek a fiókjába; ha a fiókét használja, ez a számítógép igazodik hozzá. A képe is a választást követi."
+msgstr[1] "A Raye-fiókjában már vannak beállítások egy másik számítógépről, és %1 eltér itt. Ha ennek a számítógépnek a beállításait tartja meg, azok bekerülnek a fiókjába; ha a fiókét használja, ez a számítógép igazodik hozzá. A képe is a választást követi."
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Keep this PC's"
+msgstr "Ezé a számítógépé maradjon"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Use the account's"
+msgstr "A fiók beállításai"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Use my account's"
+msgstr "A fiókom beállításai"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Decide later"
+msgstr "Döntés később"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your Raye account is connected"
+msgstr "A Raye-fiók csatlakoztatva van"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your settings and picture now stay the same on every PC you sign in to."
+msgstr "A beállításai és a képe mostantól minden számítógépen ugyanazok, ahová bejelentkezik."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Sign in with a Raye account instead"
+msgstr "Inkább Raye-fiókkal jelentkezzen be"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your settings and picture on every PC you use. This account and your files stay as they are."
+msgstr "A beállításai és a képe minden használt számítógépen. Ez a fiók és a fájlok változatlanok maradnak."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Raye account"
+msgstr "Raye-fiók"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button"
+msgid "Manage your account"
+msgstr "Fiók kezelése"
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button opens account.rayelinux.com"
+msgid "Manage your account"
+msgstr "Fiók kezelése"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info %1 is a date and time"
+msgid "Last synced %1"
+msgstr "Utoljára szinkronizálva: %1"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Stop using this account on this PC"
+msgstr "A fiók használatának befejezése ezen a számítógépen"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Sign in with this PC's account only. Your settings and files stay here."
+msgstr "Bejelentkezés csak a számítógép fiókjával. A beállításai és fájljai itt maradnak."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Theme, wallpaper, taskbar, language, accessibility and the rest of Settings, on every PC you sign in to."
+msgstr "Téma, háttérkép, tálca, nyelv, akadálymentesítés és a Beállítások többi része minden számítógépen, amelyre bejelentkezik."
+
+# Machine translation (2026-12), please review.
+msgctxt "@label %1 is Sudo user or Standard user"
+msgid "Raye account · %1"
+msgstr "Raye-fiók · %1"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label %1 is Sudo user or Standard user"
+msgid "Local account · %1"
+msgstr "Helyi fiók · %1"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Signed in. Your settings and picture sync across your PCs."
+msgstr "Bejelentkezve. A beállításai és a képe szinkronizálódnak a számítógépei között."
+
+# Machine translation (2026-12), please review.
+msgid "Sign in to keep your settings and picture the same on every PC. Not needed to use Raye."
+msgstr "Jelentkezzen be, hogy a beállításai és a képe minden számítógépen ugyanazok legyenek. A Raye használatához nem szükséges."
+
+# Machine translation (2026-12), please review.
+msgctxt "@action:button opens Accounts > Your info"
+msgid "Sign in"
+msgstr "Bejelentkezés"
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Starting phone linking…"
+msgstr "A telefon összekapcsolásának indítása…"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "This takes a few seconds."
+msgstr "Ez néhány másodpercig tart."
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Phone linking didn't start"
+msgstr "A telefon összekapcsolása nem indult el"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Restart your PC, then open this page again."
+msgstr "Indítsa újra a számítógépet, majd nyissa meg újra ezt a lapot."
+
+# Machine translation (2026-12), please review.
+msgctxt "@title"
+msgid "Phone linking isn't installed"
+msgstr "A telefon-összekapcsolás nincs telepítve"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Install updates to get it back."
+msgstr "A visszaszerzéséhez telepítse a frissítéseket."
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your other PCs get it too"
+msgstr "A többi számítógépe is megkapja"
+
+# Machine translation (2026-12), please review.
+msgctxt "@label"
+msgid "Sync my settings"
+msgstr "A beállításaim szinkronizálása"
+
+# Machine translation (2026-12), please review.
+msgctxt "@info"
+msgid "Your Raye settings follow you to every PC signed in to this account. Passwords and Wi-Fi networks never leave this PC."
+msgstr "A Raye-beállításai követik Önt minden számítógépre, amely ebbe a fiókba van bejelentkezve. A jelszavak és a Wi-Fi-hálózatok soha nem hagyják el ezt a számítógépet."
