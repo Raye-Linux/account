@@ -203,7 +203,7 @@ fn encode(s: &str) -> String {
 }
 
 // The page the browser shows once signing in is done, in the language of
-// the session: Raye's six languages, English for the rest.
+// the session: Raye's nine languages, English for the rest.
 fn done_words(lang: &str) -> (&'static str, &'static str) {
     match lang.get(..2).unwrap_or("") {
         "fr" => ("Vous êtes connecté", "Vous pouvez fermer cet onglet et revenir à Raye."),
@@ -211,6 +211,10 @@ fn done_words(lang: &str) -> (&'static str, &'static str) {
         "de" => ("Sie sind angemeldet", "Sie können diesen Tab schließen und zu Raye zurückkehren."),
         "pt" => ("Você entrou", "Você pode fechar esta guia e voltar ao Raye."),
         "it" => ("Accesso eseguito", "Puoi chiudere questa scheda e tornare a Raye."),
+        // Machine translation (2026-12), please review.
+        "hu" => ("Bejelentkezett", "Bezárhatja ezt a lapot, és visszatérhet a Raye-hez."),
+        "ru" => ("Вы вошли", "Можете закрыть эту вкладку и вернуться в Raye."),
+        "uk" => ("Ви ввійшли", "Можете закрити цю вкладку й повернутися до Raye."),
         _ => ("You're signed in", "You can close this tab and go back to Raye."),
     }
 }
@@ -230,12 +234,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn done_page_speaks_the_six_languages() {
+    fn done_page_speaks_every_language() {
         assert_eq!(done_words("es_MX.UTF-8").0, "Has iniciado sesión");
         assert_eq!(done_words("de_DE.UTF-8").0, "Sie sind angemeldet");
         assert_eq!(done_words("pt_BR.UTF-8").0, "Você entrou");
         assert_eq!(done_words("it_IT.UTF-8").0, "Accesso eseguito");
         assert_eq!(done_words("fr_CA.UTF-8").0, "Vous êtes connecté");
+        // every language Raye offers has its own words
+        for (lang, title) in [("hu_HU.UTF-8", "Bejelentkezett"), ("ru_RU.UTF-8", "Вы вошли"), ("uk_UA.UTF-8", "Ви ввійшли")] {
+            assert_eq!(done_words(lang).0, title);
+            assert_ne!(done_words(lang).1, done_words("en_US.UTF-8").1);
+        }
         assert_eq!(done_words("ja_JP.UTF-8").0, "You're signed in");
         assert_eq!(done_words("").0, "You're signed in");
     }
