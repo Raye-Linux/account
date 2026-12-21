@@ -1789,6 +1789,12 @@
    "group": "Taskbar",
    "key": "Position",
    "why": "Settings moves the Plasma panel at the same time: the value alone would open Start on another edge than the taskbar"
+  },
+  {
+   "file": "rayeshellrc",
+   "group": "Taskbar",
+   "key": "BatteryPercent",
+   "why": "shown only on PCs with a battery, chosen on each; not synced yet"
   }
  ],
  "sites": {
@@ -2174,7 +2180,8 @@
    "rayeshellrc|Taskbar|AutoHide",
    "rayeshellrc|Taskbar|SmallButtons",
    "rayeshellrc|Taskbar|RecentSearches",
-   "rayeshellrc|Taskbar|Position"
+   "rayeshellrc|Taskbar|Position",
+   "rayeshellrc|Taskbar|BatteryPercent"
   ],
   "backends/textinput.cpp:\"InputMethod\"": [
    "kwinrc|Wayland|InputMethod"

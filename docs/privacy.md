@@ -371,6 +371,7 @@ stranger could use to open the PC.
 | `raye-settingsrc` | `Window` | `SizeVersion` | the size of the Settings window on this screen |
 | `rayeshellrc` | `Desktop` | `AddNewApps` | shortcuts for the apps installed on this PC; not synced yet |
 | `rayeshellrc` | `Taskbar` | `Position` | Settings moves the Plasma panel at the same time: the value alone would open Start on another edge than the taskbar |
+| `rayeshellrc` | `Taskbar` | `BatteryPercent` | shown only on PCs with a battery, chosen on each; not synced yet |
 
 Changed through a tool or D-Bus rather than a config key, and not synced:
 
