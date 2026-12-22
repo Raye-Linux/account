@@ -2,7 +2,7 @@
 //!
 //! Protected by two independent locks:
 //!   1. Direct socket peer IP (from ConnectInfo, NEVER CF-Connecting-IP) must
-//!      be in `config.internal_ips` (default: loopback + prod-01 192.168.8.201).
+//!      be in `config.internal_ips` (default: loopback only; set RAYE_ACCOUNT_INTERNAL_IPS).
 //!   2. `Authorization: Bearer <token>` compared in constant time against
 //!      `RAYE_ACCOUNT_INTERNAL_TOKEN` (at least 32 bytes; unset -> 404).
 //!

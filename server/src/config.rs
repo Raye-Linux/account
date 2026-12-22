@@ -187,7 +187,6 @@ fn default_internal_ips() -> Vec<IpAddr> {
     vec![
         "127.0.0.1".parse().unwrap(),
         "::1".parse().unwrap(),
-        "192.168.8.201".parse().unwrap(),
     ]
 }
 
