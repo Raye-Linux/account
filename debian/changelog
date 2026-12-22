@@ -1,3 +1,10 @@
+raye-account (1.1.0~dev1) resolute; urgency=medium
+
+  * First 4.0 build, for the Dev channel.
+  * The signed-in page in the browser speaks Hungarian, Russian and Ukrainian.
+
+ -- techoraye <techoraye@users.noreply.github.com>  Tue, 22 Dec 2026 13:00:00 +0000
+
 raye-account (1.0.3) resolute; urgency=medium
 
   * Raye 3.0: the Raye account keeps your security questions so a new PC
