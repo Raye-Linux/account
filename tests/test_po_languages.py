@@ -21,7 +21,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-LANGUAGES = ["es", "de", "pt_BR", "it"]
+LANGUAGES = ["es", "de", "pt_BR", "it", "hu", "ru", "uk"]
 CATALOGUES = ["client/settings/po/fr/raye-account-pages.po"]
 
 PLACEHOLDER = re.compile(r"%\d+|%n|%[sdi]|\{[A-Za-z_][A-Za-z0-9_]*\}|</?[A-Za-z][A-Za-z0-9]*[^>]*>")
