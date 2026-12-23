@@ -11,6 +11,7 @@ use zbus::object_server::SignalEmitter;
 use zbus::{fdo, interface, Connection};
 
 use crate::api::{ApiError, Client};
+use crate::email;
 use crate::keyring;
 use crate::local::{Local, RealExec};
 use crate::profile;
@@ -150,7 +151,7 @@ fn code(e: &ApiError) -> &'static str {
     match e {
         ApiError::SignedOut => "signed_out",
         ApiError::Offline(_) => "offline",
-        ApiError::Server(_, _) => "server",
+        ApiError::Server(..) => "server",
     }
 }
 
@@ -186,6 +187,22 @@ async fn with_client<T: Send + 'static>(
     state: &State,
     f: impl FnOnce(&mut Client) -> Result<T, ApiError> + Send + 'static,
 ) -> Result<T, String> {
+    with_client_as(state, f, code).await
+}
+
+/// The same for the email change, whose refusals each have their own word.
+async fn with_reason<T: Send + 'static>(
+    state: &State,
+    f: impl FnOnce(&mut Client) -> Result<T, ApiError> + Send + 'static,
+) -> Result<T, String> {
+    with_client_as(state, f, email::reason).await
+}
+
+async fn with_client_as<T: Send + 'static>(
+    state: &State,
+    f: impl FnOnce(&mut Client) -> Result<T, ApiError> + Send + 'static,
+    word: fn(&ApiError) -> &'static str,
+) -> Result<T, String> {
     let mut client = load_client(state).await?;
     let server = state.server.clone();
     let (client, out) = tokio::task::spawn_blocking(move || {
@@ -197,7 +214,7 @@ async fn with_client<T: Send + 'static>(
     if client.refreshed {
         keyring::store(&server, &client.secrets).await?;
     }
-    out.map_err(|e| code(&e).to_owned())
+    out.map_err(|e| word(&e).to_owned())
 }
 
 fn system_config_dirs() -> Vec<std::path::PathBuf> {
@@ -764,6 +781,32 @@ impl Account {
         let state = self.shared.snapshot();
         let list: Value = with_client(&state, |c| c.json("GET", "/v1/store/library", None)).await.map_err(failed)?;
         Ok(list.to_string())
+    }
+
+    /// Asks for a new email address on the account: the server mails a code
+    /// there. The error is the word the pages explain (see email::reason).
+    async fn change_email(&self, password: String, totp: String, new_email: String) -> fdo::Result<String> {
+        self.shared.touch();
+        let state = self.shared.snapshot();
+        with_reason(&state, move |c| email::start(c, &password, &totp, new_email.trim())).await.map_err(failed)?;
+        Ok("sent".into())
+    }
+
+    async fn confirm_email_change(&self, code: String, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<String> {
+        self.shared.touch();
+        let state = self.shared.snapshot();
+        with_reason(&state, move |c| email::confirm(c, code.trim())).await.map_err(failed)?;
+        // the address shown here is the account's: read it again
+        match with_client(&state, |c| c.json::<Me>("GET", "/v1/me", None)).await {
+            Ok(me) => self.shared.update(|s| {
+                if s.signed_in {
+                    s.email = me.email;
+                }
+            }),
+            Err(e) => eprintln!("raye-accountd: new address not read yet: {e}"),
+        }
+        let _ = Account::changed(&emitter).await;
+        Ok("changed".into())
     }
 
     /// Asks the account server for a short-lived, state-bound Community sign-in ticket.

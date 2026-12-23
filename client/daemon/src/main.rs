@@ -1,5 +1,6 @@
 mod api;
 mod device;
+mod email;
 mod keyring;
 mod local;
 mod profile;

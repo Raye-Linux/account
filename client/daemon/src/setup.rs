@@ -99,7 +99,7 @@ pub fn out_json(server: &str, secrets: &Secrets, display_name: &str, questions: 
 pub fn fetch_questions(client: &mut Client) -> crate::api::Result<Option<Value>> {
     let v: Value = match client.json("GET", QUESTIONS_PATH, None) {
         Ok(v) => v,
-        Err(ApiError::Server(404, _)) => return Ok(None),
+        Err(ApiError::Server(404, ..)) => return Ok(None),
         Err(e) => return Err(e),
     };
     let ids: Option<Vec<&str>> = v["ids"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect());
@@ -108,7 +108,7 @@ pub fn fetch_questions(client: &mut Client) -> crate::api::Result<Option<Value>>
         (Some(ids), Some(verifier)) if ids.len() == 3 && v["ids"].as_array().map(Vec::len) == Some(3) => {
             Ok(Some(json!({ "ids": ids, "verifier": verifier })))
         }
-        _ => Err(ApiError::Server(200, "unexpected security questions".into())),
+        _ => Err(ApiError::Server(200, String::new(), "unexpected security questions".into())),
     }
 }
 

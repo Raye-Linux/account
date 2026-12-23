@@ -19,7 +19,8 @@ pub enum ApiError {
     /// The server no longer knows this device: sign in again.
     SignedOut,
     Offline(String),
-    Server(u16, String),
+    /// Status, the server's error code ("wrong_password"...), its message.
+    Server(u16, String, String),
 }
 
 impl std::fmt::Display for ApiError {
@@ -27,7 +28,7 @@ impl std::fmt::Display for ApiError {
         match self {
             ApiError::SignedOut => f.write_str("signed out"),
             ApiError::Offline(e) => write!(f, "can't reach the account server: {e}"),
-            ApiError::Server(code, m) => write!(f, "account server said {code}: {m}"),
+            ApiError::Server(code, _, m) => write!(f, "account server said {code}: {m}"),
         }
     }
 }
@@ -52,15 +53,13 @@ fn map_err(e: ureq::Error) -> ApiError {
     match e {
         ureq::Error::Status(401, _) => ApiError::SignedOut,
         ureq::Error::Status(code, r) => {
-            let msg = r
-                .into_json::<Value>()
-                .ok()
-                .and_then(|v| v["message"].as_str().map(str::to_owned))
-                .unwrap_or_default();
+            let body = r.into_json::<Value>().unwrap_or_default();
+            let field = |name: &str| body[name].as_str().unwrap_or_default().to_owned();
+            let msg = field("message");
             if code == 400 && msg == "sign in again" {
                 ApiError::SignedOut
             } else {
-                ApiError::Server(code, msg)
+                ApiError::Server(code, field("error"), msg)
             }
         }
         ureq::Error::Transport(t) => ApiError::Offline(t.to_string()),
@@ -176,7 +175,7 @@ impl Client {
                     .map_err(|e| ApiError::Offline(e.to_string()))?;
                 Ok(Some(buf))
             }
-            Err(ApiError::Server(404, _)) => Ok(None),
+            Err(ApiError::Server(404, ..)) => Ok(None),
             Err(e) => Err(e),
         }
     }
