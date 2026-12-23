@@ -18,7 +18,7 @@ use crate::error::{Error, Result};
 use crate::oauth::{check_password, display_name_ok};
 use crate::time_fmt::rfc3339;
 use crate::tokens::AuthDevice;
-use crate::Shared;
+use crate::{ratelimit, Shared};
 use raye_account_common::api::Me;
 
 /// Every picture is stored at this size, whatever was sent.
@@ -62,6 +62,41 @@ pub async fn get_me(State(app): State<Shared>, auth: AuthDevice) -> Result<Json<
         badges: crate::profile::badges_of(&app, id).await?,
         roles: if role == "member" { Vec::new() } else { vec![role] },
     }))
+}
+
+/// The person again, before a change that decides who gets into the account:
+/// the password, and the second factor when it is on. A device token alone,
+/// stolen from a PC, is not enough.
+pub(crate) async fn reauth(app: &Shared, account: Uuid, password: String, totp: String) -> Result<()> {
+    if password.is_empty() {
+        return Err(Error::Denied("password_required"));
+    }
+    let (stored, two_step): (String, bool) =
+        sqlx::query_as("SELECT password_hash, totp_enabled FROM accounts WHERE id = $1")
+            .bind(account)
+            .fetch_optional(&app.db)
+            .await?
+            .ok_or(Error::Unauthorized)?;
+    let key = account.to_string();
+    if !app.limits.take("api-password", &key, ratelimit::SIGN_IN_ACCOUNT) {
+        return Err(Error::TooMany);
+    }
+    if !check_password(app, password, stored).await? {
+        return Err(Error::Denied("wrong_password"));
+    }
+    app.limits.give_back("api-password", &key);
+    if two_step {
+        if totp.is_empty() {
+            return Err(Error::Denied("totp_required"));
+        }
+        if !app.limits.take("totp-try", &key, ratelimit::TOTP_ACCOUNT) {
+            return Err(Error::TooMany);
+        }
+        if !crate::twofactor::check_second_factor(app, account, &totp).await? {
+            return Err(Error::Denied("wrong_totp"));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -221,7 +256,7 @@ pub async fn delete_account(
         .fetch_optional(&app.db)
         .await?
         .ok_or(Error::Unauthorized)?;
-    if !app.limits.take("delete-account", &auth.account_id.to_string(), crate::ratelimit::SIGN_IN_ACCOUNT) {
+    if !app.limits.take("delete-account", &auth.account_id.to_string(), ratelimit::SIGN_IN_ACCOUNT) {
         return Err(Error::TooMany);
     }
     if !check_password(&app, d.password, stored).await? {

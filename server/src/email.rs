@@ -755,6 +755,8 @@ async fn spend_reset(
         .bind(account_id)
         .execute(&mut *tx)
         .await?;
+    // And a change of address asked for with the old password.
+    sqlx::query("DELETE FROM email_changes WHERE account_id = $1").bind(account_id).execute(&mut *tx).await?;
     tx.commit().await?;
     tracing::info!(%account_id, "password reset, every device signed out");
     Ok(Ok(()))

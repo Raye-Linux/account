@@ -95,8 +95,9 @@ impl std::fmt::Debug for Chosen {
     }
 }
 
-pub fn validate(ids: &[String], answers: &[String]) -> Result<Chosen, Problem> {
-    if ids.len() != COUNT || answers.len() != COUNT {
+/// Three different questions of the catalog.
+pub fn validate_ids(ids: &[String]) -> Result<[String; COUNT], Problem> {
+    if ids.len() != COUNT {
         return Err(Problem::Count);
     }
     if ids.iter().any(|id| find(id).is_none()) {
@@ -105,6 +106,14 @@ pub fn validate(ids: &[String], answers: &[String]) -> Result<Chosen, Problem> {
     if ids[0] == ids[1] || ids[0] == ids[2] || ids[1] == ids[2] {
         return Err(Problem::DuplicateId);
     }
+    Ok([ids[0].clone(), ids[1].clone(), ids[2].clone()])
+}
+
+pub fn validate(ids: &[String], answers: &[String]) -> Result<Chosen, Problem> {
+    if ids.len() != COUNT || answers.len() != COUNT {
+        return Err(Problem::Count);
+    }
+    let ids = validate_ids(ids)?;
     if answers.iter().any(|a| a.chars().count() > MAX_ANSWER_CHARS) {
         return Err(Problem::TooLong);
     }
@@ -113,7 +122,7 @@ pub fn validate(ids: &[String], answers: &[String]) -> Result<Chosen, Problem> {
         return Err(Problem::Empty);
     }
     let [a, b, c]: [String; COUNT] = normalized.try_into().expect("three answers");
-    Ok(Chosen { ids: [ids[0].clone(), ids[1].clone(), ids[2].clone()], normalized: [a, b, c] })
+    Ok(Chosen { ids, normalized: [a, b, c] })
 }
 
 fn argon2() -> Argon2<'static> {
@@ -152,6 +161,35 @@ pub fn verify(verifier: &str, answers: &[&str]) -> bool {
         return false;
     }
     argon2().verify_password(joined(&normalized).as_bytes(), &parsed).is_ok()
+}
+
+/// What a PC accepts when it checks a hash (`acceptable_hash` in
+/// raye_signin.py): the cost it would pay is bounded before it pays it.
+const PC_MAX_MEMORY_KIB: u32 = 262_144;
+const PC_MAX_PASSES: u32 = 10;
+const PC_MAX_LANES: u32 = 4;
+/// Far above any hash of the contract (about 100 bytes).
+const MAX_VERIFIER_BYTES: usize = 256;
+
+/// True when `verifier`, made on a PC, is an Argon2id v=19 string that every
+/// PC of the account can check without running out of memory or time.
+pub fn pc_verifier_ok(verifier: &str) -> bool {
+    if verifier.len() > MAX_VERIFIER_BYTES {
+        return false;
+    }
+    let Some(rest) = verifier.strip_prefix("$argon2id$v=19$") else { return false };
+    let [params, salt, hash] = rest.split('$').collect::<Vec<_>>()[..] else { return false };
+    let [m, t, p] = params.split(',').collect::<Vec<_>>()[..] else { return false };
+    let number = |field: &str, name: &str| {
+        field.strip_prefix(name).filter(|v| v.bytes().all(|b| b.is_ascii_digit())).and_then(|v| v.parse::<u32>().ok())
+    };
+    let (Some(m), Some(t), Some(p)) = (number(m, "m="), number(t, "t="), number(p, "p=")) else { return false };
+    (1..=PC_MAX_LANES).contains(&p)
+        && (1..=PC_MAX_PASSES).contains(&t)
+        && (8 * p..=PC_MAX_MEMORY_KIB).contains(&m)
+        && salt.len() >= 11
+        && hash.len() >= 16
+        && PasswordHash::new(verifier).is_ok_and(|h| h.hash.is_some())
 }
 
 #[cfg(test)]

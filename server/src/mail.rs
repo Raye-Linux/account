@@ -461,16 +461,102 @@ pub fn questions_changed_letter() -> Mail {
         action: None,
         subject: "Your security questions were changed - Vos questions de sécurité ont été changées".into(),
         body: "Hello,\n\n\
-             The security questions of your Raye account were just changed on\n\
-             account.rayelinux.com. Your Raye PCs will ask the new ones.\n\n\
+             The security questions of your Raye account were just changed.\n\
+             Your Raye PCs will ask the new ones.\n\n\
              If it wasn't you, change your password from Security on\n\
              account.rayelinux.com, then set your questions again.\n\n\
              --\n\n\
              Bonjour,\n\n\
              Les questions de sécurité de votre compte Raye viennent d'être\n\
-             changées sur account.rayelinux.com. Vos PC Raye poseront les nouvelles.\n\n\
+             changées. Vos PC Raye poseront les nouvelles.\n\n\
              Si ce n'était pas vous, changez votre mot de passe dans Sécurité sur\n\
              account.rayelinux.com, puis choisissez de nouveau vos questions.\n"
+            .into(),
+    }
+}
+
+/// The code that proves the new address belongs to the person moving to it.
+pub fn email_change_code_letter(code: &str) -> Mail {
+    Mail {
+        to: String::new(),
+        action: None,
+        subject: "Confirm your new email address - Confirmez votre nouvelle adresse".into(),
+        body: format!(
+            "Hello,\n\n\
+             Your code to use this address for your Raye account is:\n\n    {code}\n\n\
+             It works once, for 15 minutes. If you did not ask for this, ignore\n\
+             this message: nothing changes.\n\n\
+             --\n\n\
+             Bonjour,\n\n\
+             Votre code pour utiliser cette adresse avec votre compte Raye :\n\n    {code}\n\n\
+             Il fonctionne une seule fois, pendant 15 minutes. Si vous n'avez rien\n\
+             demandé, ignorez ce message : rien ne change.\n"
+        ),
+    }
+}
+
+/// To the current address, when a change is asked for.
+pub fn email_change_asked_letter(new: &str) -> Mail {
+    Mail {
+        to: String::new(),
+        action: None,
+        subject: "A change of email address was asked - Changement d'adresse demandé".into(),
+        body: format!(
+            "Hello,\n\n\
+             Someone with your password asked to move your Raye account to\n\
+             {new}\n\n\
+             If it wasn't you, reset your password from the sign-in page with\n\
+             \"Forgot your password?\". That cancels the change.\n\n\
+             --\n\n\
+             Bonjour,\n\n\
+             Une personne qui connaît votre mot de passe a demandé à déplacer\n\
+             votre compte Raye vers\n\
+             {new}\n\n\
+             Si ce n'était pas vous, réinitialisez votre mot de passe depuis la\n\
+             page de connexion avec \"Mot de passe oublié ?\". Le changement sera\n\
+             annulé.\n"
+        ),
+    }
+}
+
+/// To the current address, once the account has moved.
+pub fn email_changed_letter(new: &str) -> Mail {
+    Mail {
+        to: String::new(),
+        action: None,
+        subject: "Your email address was changed - Votre adresse a été changée".into(),
+        body: format!(
+            "Hello,\n\n\
+             Your Raye account now uses this address instead of this one:\n\
+             {new}\n\n\
+             If it wasn't you, ask for help at once: #development on\n\
+             discord.gg/rayelinux.\n\n\
+             --\n\n\
+             Bonjour,\n\n\
+             Votre compte Raye utilise maintenant cette adresse à la place de\n\
+             celle-ci :\n\
+             {new}\n\n\
+             Si ce n'était pas vous, demandez vite de l'aide : #development sur\n\
+             discord.gg/rayelinux.\n"
+        ),
+    }
+}
+
+/// Sent instead of the code when the new address already has an account, so
+/// whoever asked learns nothing.
+pub fn email_change_taken_letter() -> Mail {
+    Mail {
+        to: String::new(),
+        action: None,
+        subject: "You already have a Raye account - Vous avez déjà un compte Raye".into(),
+        body: "Hello,\n\n\
+             Someone asked to move another Raye account to this address. It already\n\
+             has an account, so nothing changed. You can ignore this message.\n\n\
+             --\n\n\
+             Bonjour,\n\n\
+             Une personne a demandé à déplacer un autre compte Raye vers cette\n\
+             adresse. Elle a déjà un compte, donc rien n'a changé. Vous pouvez\n\
+             ignorer ce message.\n"
             .into(),
     }
 }

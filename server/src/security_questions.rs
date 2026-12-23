@@ -65,36 +65,87 @@ pub async fn get(State(app): State<Shared>, auth: AuthDevice) -> Result<Json<ser
     Ok(Json(json!({ "ids": [q1, q2, q3], "verifier": verifier })))
 }
 
-/// No Debug on purpose: the answers must not reach a log line.
+/// No Debug on purpose: answers, hash and password must not reach a log line.
 #[derive(Deserialize)]
 pub struct PutQuestions {
     ids: Vec<String>,
-    answers: Vec<String>,
+    /// The first form: the server hashes. Only while there are no questions.
+    answers: Option<Vec<String>>,
+    /// Hashed on the PC, so the answers never leave it.
+    verifier: Option<String>,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    totp: String,
 }
 
-/// `PUT /v1/me/recovery-questions`: a PC set up for an account that has no
-/// questions yet sends the ones its person chose. Only the first time:
-/// changing them takes the website and the password.
+/// `PUT /v1/me/recovery-questions`: a PC sends the questions its person
+/// chose. The first time the device token is enough; replacing them takes a
+/// hash and the account password (and the second factor when it is on).
 pub async fn put(State(app): State<Shared>, auth: AuthDevice, Json(p): Json<PutQuestions>) -> Result<StatusCode> {
-    const ALREADY: &str = "security questions are already set; change them on the account website";
+    match (p.answers, p.verifier) {
+        (Some(answers), None) => first_from_answers(&app, auth.account_id, p.ids, answers).await,
+        (None, Some(verifier)) => from_verifier(&app, auth.account_id, p.ids, verifier, p.password, p.totp).await,
+        _ => Err(Error::BadRequest("answers or verifier: exactly one of them")),
+    }
+}
+
+const ALREADY: &str = "security questions are already set; change them on the account website";
+
+async fn first_from_answers(app: &Shared, account: Uuid, ids: Vec<String>, answers: Vec<String>) -> Result<StatusCode> {
     // Before the limit: a PC told "already set" has spent nothing.
-    if picked(&app, auth.account_id).await?.is_some() {
+    if picked(app, account).await?.is_some() {
         return Err(Error::Conflict(ALREADY));
     }
-    let slot = slot(&app)?;
-    if !app.limits.take("questions-write", &auth.account_id.to_string(), ratelimit::QUESTIONS_WRITE) {
-        return Err(Error::TooMany);
-    }
-    let chosen = questions::validate(&p.ids, &p.answers).map_err(|e| Error::BadRequest(api_message(e)))?;
-    drop(p);
+    let slot = slot(app)?;
+    spend_write(app, account)?;
+    let chosen = questions::validate(&ids, &answers).map_err(|e| Error::BadRequest(api_message(e)))?;
+    drop(answers);
     let verifier = new_verifier(&slot, &chosen).await?;
     drop(slot);
-    let [q1, q2, q3] = &chosen.ids;
+    first(app, account, &chosen.ids, &verifier).await
+}
+
+async fn from_verifier(
+    app: &Shared,
+    account: Uuid,
+    ids: Vec<String>,
+    verifier: String,
+    password: String,
+    totp: String,
+) -> Result<StatusCode> {
+    let ids = questions::validate_ids(&ids).map_err(|e| Error::BadRequest(api_message(e)))?;
+    if !questions::pc_verifier_ok(&verifier) {
+        return Err(Error::BadRequest("verifier: an argon2id v=19 string, m<=262144, t<=10, p<=4"));
+    }
+    if picked(app, account).await?.is_none() {
+        spend_write(app, account)?;
+        return first(app, account, &ids, &verifier).await;
+    }
+    crate::me::reauth(app, account, password, totp).await?;
+    spend_write(app, account)?;
+    replace(app, account, &ids, &verifier).await?;
+    tracing::info!(account_id = %account, "security questions changed from a PC");
+    let (email,): (String,) =
+        sqlx::query_as("SELECT email FROM accounts WHERE id = $1").bind(account).fetch_one(&app.db).await?;
+    app.post(&email, crate::mail::questions_changed_letter());
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn spend_write(app: &Shared, account: Uuid) -> Result<()> {
+    match app.limits.take("questions-write", &account.to_string(), ratelimit::QUESTIONS_WRITE) {
+        true => Ok(()),
+        false => Err(Error::TooMany),
+    }
+}
+
+/// Saves them only if there are none: two PCs at once cannot replace.
+async fn first(app: &Shared, account: Uuid, [q1, q2, q3]: &[String; COUNT], verifier: &str) -> Result<StatusCode> {
     let done = sqlx::query(
         "INSERT INTO recovery_questions (account_id, q1, q2, q3, verifier) VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (account_id) DO NOTHING",
     )
-    .bind(auth.account_id)
+    .bind(account)
     .bind(q1)
     .bind(q2)
     .bind(q3)
@@ -104,8 +155,23 @@ pub async fn put(State(app): State<Shared>, auth: AuthDevice, Json(p): Json<PutQ
     if done.rows_affected() == 0 {
         return Err(Error::Conflict(ALREADY));
     }
-    tracing::info!(account_id = %auth.account_id, "security questions set from a PC");
+    tracing::info!(account_id = %account, "security questions set from a PC");
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn replace(app: &Shared, account: Uuid, [q1, q2, q3]: &[String; COUNT], verifier: &str) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO recovery_questions (account_id, q1, q2, q3, verifier) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (account_id) DO UPDATE SET q1 = $2, q2 = $3, q3 = $4, verifier = $5, updated_at = now()",
+    )
+    .bind(account)
+    .bind(q1)
+    .bind(q2)
+    .bind(q3)
+    .bind(verifier)
+    .execute(&app.db)
+    .await?;
+    Ok(())
 }
 
 fn api_message(p: Problem) -> &'static str {
@@ -275,24 +341,12 @@ pub async fn web_set(State(app): State<Shared>, MaybeWeb(who): MaybeWeb, Form(f)
         Err(e) => return e.into_response(),
     };
     drop(slot);
-    let [q1, q2, q3] = &chosen.ids;
-    let done = sqlx::query(
-        "INSERT INTO recovery_questions (account_id, q1, q2, q3, verifier) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (account_id) DO UPDATE SET q1 = $2, q2 = $3, q3 = $4, verifier = $5, updated_at = now()",
-    )
-    .bind(w.account_id)
-    .bind(q1)
-    .bind(q2)
-    .bind(q3)
-    .bind(verifier)
-    .execute(&app.db)
-    .await;
-    match done {
-        Ok(_) => {
+    match replace(&app, w.account_id, &chosen.ids, &verifier).await {
+        Ok(()) => {
             tracing::info!(account_id = %w.account_id, "security questions changed on the website");
             app.post(&w.email, crate::mail::questions_changed_letter());
             back("/account/security?done=questions")
         }
-        Err(e) => Error::from(e).into_response(),
+        Err(e) => e.into_response(),
     }
 }

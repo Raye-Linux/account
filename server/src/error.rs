@@ -17,6 +17,11 @@ pub enum Error {
     /// 503: the one slot for a slow job is taken; try again in a moment.
     Busy,
     TooLarge,
+    /// 403 with its own code: the device token is fine, what the person
+    /// typed is not. Never 401, which a PC reads as "signed out".
+    Denied(&'static str),
+    /// 400: a mailed code that does not work, whatever the reason.
+    InvalidCode,
     Unsupported(&'static str),
     Internal(String),
 }
@@ -41,7 +46,17 @@ impl IntoResponse for Error {
             Error::TooMany => (StatusCode::TOO_MANY_REQUESTS, "slow_down", "too many requests"),
             Error::Busy => (StatusCode::SERVICE_UNAVAILABLE, "busy", "busy, try again in a moment"),
             Error::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "too_large", "too large"),
-            Error::Unsupported(m) => (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported", m),
+            Error::Denied(code) => {
+                let message = match code {
+                    "password_required" => "the account password is needed",
+                    "wrong_password" => "that password is not right",
+                    "totp_required" => "a two-step verification code is needed",
+                    _ => "that code is not right",
+                };
+                (StatusCode::FORBIDDEN, code, message)
+            }
+            Error::InvalidCode => (StatusCode::BAD_REQUEST, "invalid_code", "that code does not work"),
+            Error::Unsupported(m) =>(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported", m),
             Error::Internal(detail) => {
                 // The detail stays in the log; the client gets nothing it could map the database with.
                 tracing::error!(%detail, "request failed");

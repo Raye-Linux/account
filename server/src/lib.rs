@@ -3,6 +3,7 @@ pub mod community;
 pub mod config;
 mod devices;
 mod email;
+mod email_change;
 mod emailcode;
 mod error;
 mod internal;
@@ -137,6 +138,8 @@ pub fn router(state: Shared) -> Router {
         .route("/v1/me/delete", post(me::delete_account))
         .route("/v1/me/email/verify/send", post(email::send_verification))
         .route("/v1/me/email/verify", post(email::verify_from_api))
+        .route("/v1/me/email/change", post(email_change::request))
+        .route("/v1/me/email/change/confirm", post(email_change::confirm))
         .route("/v1/me/email-code", post(emailcode::switch))
         .route("/v1/me/totp/start", post(twofactor::start))
         .route("/v1/me/totp/confirm", post(twofactor::confirm))

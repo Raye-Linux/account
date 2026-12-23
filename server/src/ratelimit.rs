@@ -172,6 +172,14 @@ impl Limits {
         }
     }
 
+    /// Returns a token taken before a check that then passed, so only
+    /// failures count and a burst of guesses still cannot all get in.
+    pub fn give_back(&self, name: &'static str, key: &str) {
+        if let Some(b) = self.buckets.lock().unwrap().get_mut(&(name, key.to_owned())) {
+            b.tokens += 1.0;
+        }
+    }
+
     fn take_at(&self, name: &'static str, key: &str, rule: Rule, now: Instant) -> bool {
         let mut map = self.buckets.lock().unwrap();
         if map.len() > PRUNE_ABOVE {
